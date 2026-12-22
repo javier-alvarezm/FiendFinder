@@ -103,7 +103,30 @@ aside{gap:5px}
 #recent:empty{padding:14px;border-radius:8px;font-size:13px}
 #recent:empty:before{content:"Record a monster with Found & killed to see it here."}
 @media(max-width:680px){#home span{display:none}.tools>*{padding:9px}.tools button b{font-size:14px}}
-</style>
+#imb{width:min(920px,96vw);max-height:94dvh;padding:18px;scrollbar-width:thin}
+#imb h2{margin:2px 0 10px}#imb h3{margin:10px 0;font-size:15px}
+.imbGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.imbGrid section{min-width:0}
+#imb select,#imb button,#imb input{padding:7px;font-size:13px}
+.choose,.priceRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center}
+#strategy{width:100%}
+#addRecipe{background:#ffd479;color:#161921;font-weight:bold}
+#plan,#prices,#shopping{margin:8px 0 12px}
+#imb .line,.priceRow{border-bottom:1px solid #2c3946;padding:6px 0;font-size:13px}
+#imb .priceRow input{width:100px;text-align:right}
+#imb .priceRow span{min-width:35px;text-align:right;color:#a6b6c9}
+#imb .line b{white-space:nowrap}
+#imb .qty{display:flex;gap:5px;align-items:center}
+#imb .qty button{min-width:28px;padding:5px}
+#imb .qty b{min-width:16px;text-align:center}
+#imb p,#imbSave{font-size:12px;margin:8px 0}
+#imbSave{color:#e9bc78}
+.totals{background:#0b151e;border-radius:10px;padding:11px 14px;margin-bottom:9px;font-variant-numeric:tabular-nums}
+.totals .row{padding:5px 0}
+.totals strong{font-size:18px}
+#hourly,#advice{color:#7ee7ca}
+@media(max-width:740px){.imbGrid{grid-template-columns:1fr;gap:4px}#imb{padding:12px}}
+#imb input:invalid{border-color:#fd948e}#exchange{color:#ffd479}</style>
 <header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
 <main><div class="map"><canvas></canvas>
@@ -115,6 +138,27 @@ aside{gap:5px}
 <input id="filter" placeholder="Filter monster names…" aria-label="Filter monster names">
 <small id="info">Drag to pan · Scroll to zoom</small><div id="actions"><button hidden id="hunt">Go to hunt</button><button hidden id="kill"></button></div><small hidden id="bearing"></small><div id="list"></div>
 <button id="records">Successful finds · 0</button><small>Estimated community spawns. Click a name repeatedly to cycle its locations. Enable Spawns for teal dots. They include other floors unless filtered.</small></aside></main>
+<dialog id="imb" aria-labelledby="imbTitle">
+<div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; COST PLANNER</small><h2 id="imbTitle">Imbuements</h2></div><button id="imbBack">← Dashboard</button></div>
+<div class="imbGrid">
+<section><h3>Build your set</h3>
+<div class="choose"><select aria-label="Imbuement" id="recipe"></select><select aria-label="Tier" id="tier"><option>Basic</option><option>Intricate</option><option selected>Powerful</option></select><button id="addRecipe">+ Add</button></div>
+<div id="plan"></div>
+<div class="row"><button id="preset">Add leech + crit set</button><button id="emptyPlan">Clear set</button></div>
+<p id="planHelp">The set adds one Powerful Void, Vampirism and Strike. Prices stay saved when you clear the set.</p>
+<div class="row"><h3>Buying strategy</h3></div>
+<select id="strategy" aria-label="Buying strategy"><option value="market">Market materials</option><option value="best">Cheapest mix with Gold Tokens</option><option value="tokens">Gold Tokens where eligible</option></select>
+<p id="advice"></p><div class="totals" aria-live="polite"><div class="row">Materials &amp; tokens<b id="supplyCost"></b></div><div class="row">Shrine fees<b id="fees"></b></div><div class="row"><strong>Total</strong><strong id="grand"></strong></div><div class="row">Per hour of use<b id="hourly"></b></div></div>
+<small>20 hours per application. Hourly cost assumes all selected imbues wear down together. Excludes market fees and scrolls.</small>
+</section>
+<section><div class="row"><h3>Material prices</h3><small>GP per item</small></div>
+<small>Quantities here show the market-only recipe. Enter your world’s prices manually. Blank means unknown. Use 0 for supplies you already have.</small>
+<div id="prices"></div>
+<div id="imbSave" role="status"></div>
+<div class="row"><h3>Shopping list</h3><button id="copyList">Copy list</button></div>
+<small id="exchange"></small><div id="shopping"></div>
+</section>
+</div></dialog>
 <dialog id="dashboard" aria-labelledby="dashboardTitle">
 <div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; 1.2.0 DEV</small><h2 id="dashboardTitle">Dashboard</h2></div><button id="backMap" aria-label="Close dashboard">✕</button></div>
 <div class="tools">
@@ -123,12 +167,12 @@ aside{gap:5px}
 </div>
 <div class="row"><h3>Recent finds</h3><small>Choose a find to revisit its location</small></div>
 <div id="recent"></div>
-<h3>Planned tools</h3>
-<div class="tools"><div><b>Imbuements</b><small>Materials and costs</small></div><div><b>Wheel of Destiny</b><small>Build planner</small></div></div>
+<h3>Tools</h3>
+<div class="tools"><button id="openImb"><b>Imbuements ↗</b><small>Materials and costs</small></button><div><b>Wheel of Destiny</b><small>Build planner · Planned</small></div></div>
 </dialog>
 <dialog id="log"><div class="row"><b>Successful finds</b><button id="closeLog">Close</button></div><p>Manually recorded kills · Estimated spawn coordinates. Reset keeps these records.</p><div id="entries"></div></dialog><footer><details id="help"><summary>How it works · Coverage &amp; sources</summary>
 <p>Drag the divider to resize the map. Double-click it to reset.</p><p>Pick the floor where you cast, then click an exact tile. Town names select the center. The sail selects a dock and the sparkles select a magic carpet. Arrival tiles and floors are estimates from Canary NPC travel data. Readings show the nearest listed city only within 100 tiles of its center, measured in a straight line on the map. The gold area satisfies every direction and distance, assuming the same target. Changing towns can change the nearest fiend. Remove an inconsistent clue with ×. Select a monster and mark Found &amp; killed once per hunt. Reset starts another hunt and keeps your local history.</p>
 <p>The purple diamond previews a suggested cast. Show centers the map and ↻ cycles alternatives. Nearby offsets start at your last reading. The estimate weights all matching spawn records equally, including other floors, and favors shorter distances. It ignores display filters, terrain, routes and changing targets. Select your actual position manually.</p><p>Square distance · 0–4 nearby, 5–100 directional, 101 to the selected boundary minus one far, the rest very far. Higher floors have smaller Z. Near readings use your casting floor unless stated otherwise. The overlay shows horizontal constraints. Spawn matches also check floors and difficulty. Unknown leaves all difficulties open. A ? means missing classification, retained as a possibility.</p>
 <p>Map © Mathias Bynens, <a href="https://github.com/tibiamaps/tibia-map-data">TibiaMaps.io</a> (MIT). Estimated spawn coordinates and bestiary stars derived from <a href="https://github.com/opentibiabr/canary/tree/337610965a5b3466dd99f3bb1507b9ad04731607">Canary</a> (GPL v2). Includes unverified creatures, possibly bosses and ineligible monsters. Locations can differ from official Tibia or be missing. No live data. <a href="https://tibiadozero.com/en/ferramentas/mapa-fiendish">Distance reference</a>.</p><p>Monster artwork © CipSoft GmbH. Sources: TibiaWiki (joseluis2g, aditovita), Tibia.com, OTS.me and LordeTyrael/TibiaGlobalSprites. A question mark marks an unavailable sprite.</p></details></footer>
-<script src="icons.js"></script><script src="spawns.js"></script><script src="finder.js"></script></html>
+<script src="icons.js"></script><script src="spawns.js"></script><script src="finder.js"></script><script src="recipes.js"></script><script src="calculator.js"></script></html>
 

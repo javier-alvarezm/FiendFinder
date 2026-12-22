@@ -70,6 +70,14 @@ Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish.
 
 **Limitações.** O fiendish mais próximo pode mudar entre lançamentos. A dificuldade Unknown inclui todos os níveis. Os dados vêm de um servidor comunitário e podem omitir criaturas ou incluir monstros que não podem ser fiendish. Os locais são estimativas.
 
+## Imbuements · Imbuiciones · Imbuimentos
+
+- **EN** Open Dashboard → Imbuements. Add tiers and enter unit prices in GP. Blank prices are unknown. Clear set retains your local prices.
+- **ES** Abre Dashboard → Imbuements. Agrega niveles e introduce precios unitarios en GP. Los campos vacíos representan precios desconocidos. Clear set conserva los precios locales.
+- **PT** Abra Dashboard → Imbuements. Adicione níveis e informe os preços unitários em GP. Campos em branco indicam preços desconhecidos. Clear set mantém os preços locais.
+
+[Recipes and shrine fees](https://tibiamobile.com/tools/imbuements/) · [Gold Token trades](https://tibia.gg/en/articles/imbuing). Recipe quantities cross-checked against Canary data. Estimates exclude scrolls and market fees.
+
 ## Version history
 
 Use Git commits for individual changes and annotated tags for releases. Keep experiments on feature branches. Run ./build.ps1 in a clean Windows checkout to build and test both executables and refresh dist/ in place. Use -Destination to choose another fixed output location. VERSION.txt identifies the exact checkout. Download links above point to the published release.
