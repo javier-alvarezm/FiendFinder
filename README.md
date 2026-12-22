@@ -1,12 +1,12 @@
-# Fiend Finder · 0.1.0 Beta 2
+# Fiend Finder · 1.0.1
 
-[English](#english) · [Español](#español) · [Português](#português) · [Downloads](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)
+[English](#english) · [Español](#español) · [Português](#português) · [Downloads](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)
 
 ## English
 
 Find possible fiendish monster locations by combining **exiva moe res** readings on a map. Everything is manual and local. The app never connects to Tibia, reads its windows or sends game inputs. The interface and spell parser use English.
 
-**[Download the beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)** and choose one file under Assets.
+**[Download v1.0.1](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)** and choose one file under Assets.
 
 | File | Requirements |
 | --- | --- |
@@ -30,7 +30,7 @@ Find possible fiendish monster locations by combining **exiva moe res** readings
 
 Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de monstruos fiendish. Todo funciona de forma manual y local. La aplicación no se conecta a Tibia, no lee sus ventanas ni envía acciones al juego. La interfaz y los mensajes del hechizo están en inglés.
 
-**[Descarga la beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)** y elige un archivo en Assets.
+**[Descarga la versión 1.0.1](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)** y elige un archivo en Assets.
 
 - **FiendFinder-Portable.exe** es la opción recomendada para Windows x64. Incluye .NET y requiere [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 - **FiendFinder.exe** ocupa menos espacio y requiere .NET 10 Desktop Runtime y WebView2 en Windows x64.
@@ -49,7 +49,7 @@ Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de m
 
 Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish. O uso é manual e local. O aplicativo não se conecta ao Tibia, não lê janelas do jogo nem envia comandos. A interface e as mensagens da magia estão em inglês.
 
-**[Baixe a versão beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)** e escolha um arquivo em Assets.
+**[Baixe a versão 1.0.1](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)** e escolha um arquivo em Assets.
 
 - **FiendFinder-Portable.exe** é a opção recomendada para Windows x64. Inclui o .NET e requer o [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 - **FiendFinder.exe** ocupa menos espaço e requer o .NET 10 Desktop Runtime e o WebView2 no Windows x64.
