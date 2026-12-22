@@ -126,7 +126,13 @@ aside{gap:5px}
 .totals strong{font-size:18px}
 #hourly,#advice{color:#7ee7ca}
 @media(max-width:740px){.imbGrid{grid-template-columns:1fr;gap:4px}#imb{padding:12px}}
-#imb input:invalid{border-color:#fd948e}#exchange{color:#ffd479}</style>
+#imb input:invalid{border-color:#fd948e}#exchange{color:#ffd479}#bearing{font-size:12px;line-height:1.45;background:#102230;border:1px solid #305561;padding:7px;border-radius:8px}
+.routeRow{display:flex;gap:4px;margin:4px 0}
+.routeRow>*{min-width:0;flex:1;padding:5px 3px;font-size:12px}
+#tomb{flex:2}#nextLeg{background:#69dfcc;color:#102230;font-weight:bold}
+#bearing summary{cursor:pointer;color:#b4cbde}
+aside:has(#bearing:not([hidden])) #list{display:none}
+</style>
 <header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
 <main><div class="map"><canvas></canvas>
@@ -136,7 +142,11 @@ aside{gap:5px}
 <div id="history"></div><div id="status" role="status">1. Click your casting position on the map.<br>2. Paste the message and press +.<br>3. Repeat from another position.</div><div id="nextCard" hidden><div class="row"><b id="nextName"></b><div style="display:flex;gap:4px"><button id="showNext">Show</button><button id="alternative" title="Next alternative" aria-label="Next alternative">↻</button></div></div><small id="nextDesc"></small></div><hr>
 <div class="row"><b id="count">Candidates</b><label><input id="only" type="checkbox"> This floor</label></div>
 <input id="filter" placeholder="Filter monster names…" aria-label="Filter monster names">
-<small id="info">Drag to pan · Scroll to zoom</small><div id="actions"><button hidden id="hunt">Go to hunt</button><button hidden id="kill"></button></div><small hidden id="bearing"></small><div id="list"></div>
+<small id="info">Drag to pan · Scroll to zoom</small><div id="actions"><button hidden id="hunt">Go to hunt</button><button hidden id="kill"></button></div><div hidden id="bearing">
+<div class="routeRow"><select aria-label="Travel preference" id="travelMode"><option>Auto</option><option>Walk</option><option>Boat</option><option>Carpet</option></select><select aria-label="Optional tomb teleport" id="tomb"></select></div>
+<strong id="legTitle" aria-live="polite"></strong><div id="legDetail"></div>
+<div class="routeRow"><button id="previousLeg">Back</button><button id="overview">Fit leg</button><button id="targetLeg">Target</button><button id="nextLeg">Next →</button></div>
+<details><summary>Route · manual bearings only</summary><span id="itinerary"></span><p>Advance after each stop. Check terrain, stairs and travel access in game. Changing travel or basin restarts from your last reading. Only choose a basin if you need to cross it. Bring a Scarab Coin.</p></details></div><div id="list"></div>
 <button id="records">Successful finds · 0</button><small>Estimated community spawns. Click a name repeatedly to cycle its locations. Enable Spawns for teal dots. They include other floors unless filtered.</small></aside></main>
 <dialog id="imb" aria-labelledby="imbTitle">
 <div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; COST PLANNER</small><h2 id="imbTitle">Imbuements</h2></div><button id="imbBack">← Dashboard</button></div>

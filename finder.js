@@ -112,31 +112,126 @@ function calculate(){
  say(!bounds?'No overlap. Check your positions or remove a clue.':!matches.length?'No recorded spawns in the overlap. Check the clues or search the gold area manually.':'Gold = shared search zone · '+matches.length+' possible species across all floors.')
 }
 const screen=(x,y)=>[(x-cx)*scale+c.width/2,(y-cy)*scale+c.height/2]
-function huntInfo(){
- const [x,y,f]=focus.p,a=clues.at(-1),dx=x-a.x,dy=y-a.y,dz=f-a.z
- const town=nearestCity(x,y)
- const moves=[dx&&Math.abs(dx)+(dx>0?' east':' west'),dy&&Math.abs(dy)+(dy>0?' south':' north'),dz&&Math.abs(dz)+(dz>0?' floors down':' floors up')].filter(Boolean)
- return 'From cast '+clues.length+' (Z'+a.z+') · '+(moves.join(' · ')||'Same tile')+' → Z'+f+'. Nearest town on map: '+town+'. Direct offsets only. Terrain and stairs are not checked.'
+// Surface entrances from TibiaWiki (Ankrahmun Pharaoh Tombs).
+// Flame and exit tiles from Canary movements_all_teleports_tombs_coal_basin.lua.
+const tombs=[
+ ['Peninsula',[33027,32869,7],[33097,32816,13],[33093,32824,13]],
+ ['Stone',[33282,32743,7],[33293,32742,13],[33299,32742,13]],
+ ['Mountain',[33133,32568,7],[33073,32590,13],[33080,32588,13]],
+ ['Shadow',[33255,32833,7],[33240,32856,13],[33246,32850,13]],
+ ['Ancient Ruins',[33208,32591,7],[33276,32553,14],[33271,32553,14]],
+ ['Tarpit',[33233,32704,7],[33234,32692,13],[33234,32687,13]],
+ ['Oasis',[33133,32640,7],[33135,32683,12],[33130,32683,12]],
+ ['Library',[33142,32838,7],[33162,32831,10],[33158,32832,10]]
+]
+const shipLinks={
+ Thais:['Carlin','Ab’Dendriel','Edron','Venore','Port Hope','Svargrond','Liberty Bay','Yalahar'],
+ Venore:['Carlin','Ab’Dendriel','Edron','Port Hope','Svargrond','Liberty Bay','Yalahar','Ankrahmun','Issavi'],
+ Edron:['Carlin','Ab’Dendriel','Port Hope','Liberty Bay','Ankrahmun','Darashia'],
+ Carlin:['Ab’Dendriel','Svargrond','Yalahar'],
+ Ankrahmun:['Port Hope','Liberty Bay','Darashia','Yalahar'],
+ Darashia:['Port Hope','Liberty Bay','Yalahar','Issavi'],
+ 'Port Hope':['Liberty Bay','Yalahar'],
+ 'Liberty Bay':['Yalahar'],
+ Yalahar:['Ab’Dendriel']
 }
-function drawBearing(){
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+function transit(start,end,mode){
+ let score=distance(start,end),best=[]
+ if(mode==='Walk')return best
+ for(const [kind,points] of [['Boat',ports],['Carpet',carpets]]){
+  if(mode!=='Auto'&&mode!==kind)continue
+  const names=Object.keys(points)
+  const connected=(a,b)=>kind==='Carpet'?a!==b:shipLinks[a]?.includes(b)||shipLinks[b]?.includes(a)
+  for(const a of names)for(const b of names){
+   if(a===b)continue
+   const via=connected(a,b)?null:names.find(h=>connected(a,h)&&connected(h,b))
+   if(via===undefined)continue
+   const cost=distance(start,points[a])+distance(end,points[b])+(via?85:50)
+   if(cost>=score)continue
+   score=cost
+   best=[a,via,b].filter(Boolean).map((name,i)=>({
+    p:points[name],label:i?(kind==='Boat'?'Sail to ':'Fly to ')+name:'Reach '+name+' · '+kind,
+    ride:i>0
+   }))
+  }
+ }
+ return best
+}
+function planTrip(){
+ const {x,y,z:f}=clues.at(-1),start=[x,y,f],end=focus.p
+ const tomb=tombs[$('#tomb').value],legs=[]
+ if(tomb){
+  const [name,entry,flame,exit]=tomb
+  if(f<=7||distance(start,flame)>150)legs.push({p:entry,label:name+' Tomb entrance'})
+  legs.push({p:flame,label:name+' · Stand on Mystic Flame'},
+   {p:exit,label:'Drop 1 Scarab Coin in the coal basin. Confirm teleport',ride:true})
+ }
+ legs.push({p:end,label:'Find '+focus.name})
+ const rides=legs[0].p===tomb?.[2]?[]:transit(start,legs[0].p,$('#travelMode').value)
+ focus.hunt={start,legs:[...rides,...legs],index:0}
+ showLeg(0)
+}
+function currentLeg(){
+ const {start,legs,index}=focus.hunt
+ return {from:legs[index-1]?.p||start,...legs[index]}
+}
+function showLeg(delta){
+ const trip=focus.hunt
+ trip.index=Math.max(0,Math.min(trip.legs.length-1,trip.index+delta))
+ const {from,p,ride}=currentLeg()
+ const a=ride?p:from
+ cx=(a[0]+p[0])/2;cy=(a[1]+p[1])/2
+ scale=Math.min(8,c.width*.72/(Math.abs(a[0]-p[0])+1),c.height*.55/(Math.abs(a[1]-p[1])+1))
+ floor(ride?p[2]:a[2]);render()
+}
+function renderTrip(){
+ const trip=focus?.hunt
+ $('#bearing').hidden=!trip
+ $('#hunt').textContent=trip?'Stop route':'Go to hunt'
+ if(!trip)return
+ $('#nextCard').hidden=true
+ const {legs,index}=trip,{from,p,label,ride}=currentLeg()
+ const offsets=p.map((n,i)=>n-from[i]).map((n,i)=>n&&Math.abs(n)+' '+(n>0?['E','S','floors down']:['W','N','floors up'])[i]).filter(Boolean)
+ $('#legTitle').textContent=(index+1)+'/'+legs.length+' · '+label
+ $('#legDetail').textContent=(index?'':'Reading '+clues.length+' → ')+p.join(', ')+(ride?'':' · '+(offsets.join(' · ')||'Same tile'))
+ $('#itinerary').textContent=legs.slice(index+1).map(l=>l.label).join(' → ')
+ $('#previousLeg').disabled=!index
+ $('#nextLeg').textContent=index===legs.length-1?'Arrived':'Next →'
+}
+function drawBearing(text){
  if(!focus?.hunt)return
- const a=clues.at(-1),[x,y]=screen(a.x,a.y),[i,j]=screen(...focus.p)
+ const {from,p,ride}=currentLeg(),[x,y]=screen(...from),[i,j]=screen(...p)
  g.save()
+ if(!ride){
  g.beginPath();g.moveTo(x,y);g.lineTo(i,j)
  g.strokeStyle='#081425';g.lineWidth=5;g.stroke()
- g.strokeStyle='#80ffea';g.lineWidth=3;g.setLineDash([8,5]);g.stroke()
+ g.strokeStyle='#80ffea';g.lineWidth=3;g.setLineDash([8,5]);g.stroke();g.setLineDash([])
+ }
+ g.strokeStyle='#80ffea';g.lineWidth=3;g.beginPath();g.arc(i,j,15,0,7);g.stroke()
+ text('Step '+(focus.hunt.index+1)+' · Z'+p[2],i,j+30,'#80ffea')
  g.restore()
 }
 $('#hunt').onclick=()=>{
  if(!focus)return
- const a=clues.at(-1),[x,y,f]=focus.p
- focus.hunt=!focus.hunt
- floor(f)
- if(focus.hunt){
- cx=(a.x+x)/2;cy=(a.y+y)/2
- scale=Math.min(10,c.width*.75/(Math.abs(a.x-x)+1),c.height*.52/(Math.abs(a.y-y)+1))
- }else{cx=x;cy=y;scale=6}
- render()
+ if(focus.hunt){focus.hunt=null;render();return}
+ $('#travelMode').value='Auto'
+ const choices=tombs.map(([name,,,exit],i)=>({name,i,d:distance(exit,focus.p)})).sort((a,b)=>a.d-b.d)
+ $('#tomb').hidden=focus.p[2]<8||choices[0].d>160
+ $('#tomb').replaceChildren(new Option('No basin detour','off'),...choices.map(({name,i,d})=>new Option(name+' · '+Math.round(d)+' tiles from exit',i)))
+ planTrip()
+}
+$('#travelMode').onchange=$('#tomb').onchange=planTrip
+$('#previousLeg').onclick=()=>showLeg(-1)
+$('#overview').onclick=()=>showLeg(0)
+$('#targetLeg').onclick=()=>{
+ const {p}=currentLeg()
+ ;[cx,cy]=p;scale=7;floor(p[2]);render()
+}
+$('#nextLeg').onclick=()=>{
+ const {index,legs}=focus.hunt
+ if(index<legs.length-1)return showLeg(1)
+ $('#targetLeg').click();focus.hunt=null;render()
 }
 
 function draw(){
@@ -160,11 +255,11 @@ function draw(){
  const [i,j]=screen(x,y),w=scale>3?5:3;g.fillRect(i-w/2,j-w/2,w,w)
  }}
  if($('#labels').checked&&z===7)for(const [name,p] of Object.entries(towns))text(name,...screen(...p),'#fff0c3')
- drawBearing()
+ drawBearing(text)
  clues.forEach((r,i)=>{let [x,y]=screen(r.x,r.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle='#ffbd54';g.fill();text(i+1,x,y+4,'white')})
  drawSuggestion()
  if(pin){const [x,y]=screen(pin.x,pin.y);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,7);g.moveTo(x-18,y);g.lineTo(x+18,y);g.moveTo(x,y-18);g.lineTo(x,y+18);g.stroke()}
- if(focus){const [x,y]=screen(...focus.p);g.strokeStyle='#60ffe4';g.lineWidth=3;g.beginPath();g.arc(x,y,11,0,7);g.stroke();text(focus.name,x,y-20,'#77ffe1')}
+ if(focus&&!focus.hunt){const [x,y]=screen(...focus.p);g.strokeStyle='#60ffe4';g.lineWidth=3;g.beginPath();g.arc(x,y,11,0,7);g.stroke();text(focus.name,x,y-20,'#77ffe1')}
 }
 function filtered(){
  const term=$('#filter').value.toLowerCase()
@@ -204,17 +299,14 @@ $('#records').onclick=()=>{displayKills();$('#log').showModal()}
 $('#closeLog').onclick=()=>$('#log').close()
 $('#kill').onclick=()=>{
  if(!focus||savedId!==null)return
- savedId=Date.now()
+ focus.hunt=null; savedId=Date.now()
  const entry={id:savedId,name:focus.name,p:[...focus.p]}
  if(saveKills([entry,...kills]))say('✓ '+entry.name+' recorded. Reset for a new hunt or open Successful finds to undo.')
  render()
 }
 function render(){showSuggestion();
  $('#hunt').hidden=!focus
- $('#hunt').textContent=focus?.hunt?'Zoom to spawn':'Go to hunt'
- $('#bearing').hidden=!focus?.hunt
- $('#bearing').textContent=focus?.hunt?huntInfo():''
- if(focus?.hunt)$('#nextCard').hidden=true
+ renderTrip()
  $('#records').textContent='Successful finds · '+kills.length
  $('#kill').hidden=!focus&&savedId===null
  $('#kill').disabled=savedId!==null
@@ -248,7 +340,7 @@ function floor(f){z=Math.max(0,Math.min(15,f));f=z;$('#up').disabled=z===0;$('#d
 img.onload=draw
 function setPin(x,y){
  if(!Number.isInteger(x)||!Number.isInteger(y)||x<X||x>=X+W||y<Y||y>=Y+H)return say('Pick a tile inside the map.')
- pin={x,y,z};$('#x').value=x;$('#y').value=y;focus=null;say('Origin set · '+x+', '+y+' · Z'+z+' · Paste a clue and press +.');render()
+ pin={x,y,z};$('#x').value=x;$('#y').value=y;if(!focus?.hunt)focus=null;say('Origin set · '+x+', '+y+' · Z'+z+' · Paste a clue and press +.');render()
 }
 function fit(){
  floor(7);if(pin)pin.z=7
@@ -296,7 +388,7 @@ for(const name of [...Object.keys(towns),'Femor Hills'].sort()){
 }
 $('#townSearch').oninput=()=>{for(const row of menu.querySelectorAll('.jumpRow'))row.hidden=!row.textContent.toLowerCase().includes($('#townSearch').value.toLowerCase().trim())}
 
-function browseFloor(f){floor(f);if(pin)pin.z=z;focus=null;render()}
+function browseFloor(f){floor(f);if(pin)pin.z=z;if(!focus?.hunt)focus=null;render()}
 $('#floor').onchange=e=>browseFloor(+e.target.value)
 $('#up').onclick=()=>browseFloor(z-1)
 $('#down').onclick=()=>browseFloor(z+1)
