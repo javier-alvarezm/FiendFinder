@@ -226,7 +226,7 @@ function render(){showSuggestion();
  const row=document.createElement('div');row.className='item'
  const t=document.createElement('div'),sub=document.createElement('small'),del=document.createElement('button')
  t.textContent=(i+1)+'. '+r.range+' '+(dirs[r.d]||'')+' · '+r.diff
- sub.textContent=[nearestCity(r.x,r.y),r.x,r.y,'Z'+r.z,r.floor].join(' · ');t.append(document.createElement('br'),sub)
+ sub.textContent=[nearestCity(r.x,r.y,100),r.x,r.y,'Z'+r.z,r.floor].filter(Boolean).join(' · ');t.append(document.createElement('br'),sub)
  del.textContent='×';del.title='Remove reading';del.onclick=()=>{clues.splice(i,1);update()}
  row.append(t,del);hist.append(row)
  })
@@ -257,13 +257,13 @@ function fit(){
 for(let i=0;i<=15;i++)$('#floor').add(new Option('Z '+i+(i===7?' · Surface':''),i))
 const ports={'Ab’Dendriel':[32734,31668,6],Ankrahmun:[33092,32883,6],Carlin:[32387,31820,6],Darashia:[33289,32481,6],Edron:[33175,31764,6],Farmine:[33025,31553,14],Issavi:[33902,31464,6],Kazordoon:[32660,31957,15],'Liberty Bay':[32285,32892,6],'Port Hope':[32527,32784,6],Rathleton:[33479,31985,7],Roshamuul:[33494,32567,7],Svargrond:[32341,31108,6],Thais:[32310,32210,6],Venore:[32954,32022,6],Yalahar:[32816,31272,6]}
 const carpets={Darashia:[33270,32441,6],Edron:[33193,31783,3],Farmine:[32983,31539,1],'Femor Hills':[32536,31837,4],Issavi:[33957,31515,0],Kazordoon:[32588,31942,0],Marapur:[33805,32767,2],Svargrond:[32253,31097,4]}
-function nearestCity(x,y){
+function nearestCity(x,y,maxDistance=Infinity){
  let best=Infinity,city=''
  for(const [name,[a,b]] of Object.entries(towns)){
  const d=(a-x)**2+(b-y)**2
  if(d<best){city=name;best=d}
  }
- return city
+ return best<=maxDistance*maxDistance?city:""
 }
 const menu=$('#jumpMenu'),toggle=$('#town')
 function openJump(show){
