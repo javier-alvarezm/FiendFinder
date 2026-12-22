@@ -81,7 +81,7 @@ $('#showNext').onclick=()=>{
 }
 function drawSuggestion(){
  const s=suggestions[choice]
- if(!s||s.f!==z||savedId!==null)return
+ if(focus?.hunt||!s||s.f!==z||savedId!==null)return
  const [x,y]=screen(s.x,s.y)
  g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle='#bd9aff';g.strokeStyle='#261044';g.lineWidth=2
  g.fillRect(-8,-8,16,16);g.strokeRect(-8,-8,16,16);g.restore()
@@ -112,6 +112,33 @@ function calculate(){
  say(!bounds?'No overlap. Check your positions or remove a clue.':!matches.length?'No recorded spawns in the overlap. Check the clues or search the gold area manually.':'Gold = shared search zone · '+matches.length+' possible species across all floors.')
 }
 const screen=(x,y)=>[(x-cx)*scale+c.width/2,(y-cy)*scale+c.height/2]
+function huntInfo(){
+ const [x,y,f]=focus.p,a=clues.at(-1),dx=x-a.x,dy=y-a.y,dz=f-a.z
+ const town=Object.entries(towns).sort(([,p],[,q])=>Math.hypot(p[0]-x,p[1]-y)-Math.hypot(q[0]-x,q[1]-y))[0][0]
+ const moves=[dx&&Math.abs(dx)+(dx>0?' east':' west'),dy&&Math.abs(dy)+(dy>0?' south':' north'),dz&&Math.abs(dz)+(dz>0?' floors down':' floors up')].filter(Boolean)
+ return 'From cast '+clues.length+' (Z'+a.z+') · '+(moves.join(' · ')||'Same tile')+' → Z'+f+'. Nearest town on map: '+town+'. Direct offsets only. Terrain and stairs are not checked.'
+}
+function drawBearing(){
+ if(!focus?.hunt)return
+ const a=clues.at(-1),[x,y]=screen(a.x,a.y),[i,j]=screen(...focus.p)
+ g.save()
+ g.beginPath();g.moveTo(x,y);g.lineTo(i,j)
+ g.strokeStyle='#081425';g.lineWidth=5;g.stroke()
+ g.strokeStyle='#80ffea';g.lineWidth=3;g.setLineDash([8,5]);g.stroke()
+ g.restore()
+}
+$('#hunt').onclick=()=>{
+ if(!focus)return
+ const a=clues.at(-1),[x,y,f]=focus.p
+ focus.hunt=!focus.hunt
+ floor(f)
+ if(focus.hunt){
+ cx=(a.x+x)/2;cy=(a.y+y)/2
+ scale=Math.min(10,c.width*.75/(Math.abs(a.x-x)+1),c.height*.52/(Math.abs(a.y-y)+1))
+ }else{cx=x;cy=y;scale=6}
+ render()
+}
+
 function draw(){
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c1622';g.fillRect(0,0,c.width,c.height)
  g.imageSmoothingEnabled=false
@@ -133,6 +160,7 @@ function draw(){
  const [i,j]=screen(x,y),w=scale>3?5:3;g.fillRect(i-w/2,j-w/2,w,w)
  }}
  if($('#labels').checked&&z===7)for(const [name,p] of Object.entries(towns))text(name,...screen(...p),'#fff0c3')
+ drawBearing()
  clues.forEach((r,i)=>{let [x,y]=screen(r.x,r.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle='#ffbd54';g.fill();text(i+1,x,y+4,'white')})
  drawSuggestion()
  if(pin){const [x,y]=screen(pin.x,pin.y);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,7);g.moveTo(x-18,y);g.lineTo(x+18,y);g.moveTo(x,y-18);g.lineTo(x,y+18);g.stroke()}
@@ -182,6 +210,11 @@ $('#kill').onclick=()=>{
  render()
 }
 function render(){showSuggestion();
+ $('#hunt').hidden=!focus
+ $('#hunt').textContent=focus?.hunt?'Zoom to spawn':'Go to hunt'
+ $('#bearing').hidden=!focus?.hunt
+ $('#bearing').textContent=focus?.hunt?huntInfo():''
+ if(focus?.hunt)$('#nextCard').hidden=true
  $('#records').textContent='Successful finds · '+kills.length
  $('#kill').hidden=!focus&&savedId===null
  $('#kill').disabled=savedId!==null
