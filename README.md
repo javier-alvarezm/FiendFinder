@@ -1,4 +1,4 @@
-# Fiend Finder · 1.0.1
+# Fiend Finder
 
 [English](#english) · [Español](#español) · [Português](#português) · [Downloads](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)
 
@@ -63,6 +63,10 @@ Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish.
 **Next cast** sugere outra posição considerando a redução dos locais possíveis e a distância da última pista. Show exibe o losango roxo e ↻ oferece alternativas. Marque sua posição real. A estimativa dá o mesmo peso a todos os pontos e ignora o acesso e os filtros visuais.
 
 **Limitações.** O fiendish mais próximo pode mudar entre lançamentos. A dificuldade Unknown inclui todos os níveis. Os dados vêm de um servidor comunitário e podem omitir criaturas ou incluir monstros que não podem ser fiendish. Os locais são estimativas.
+
+## Version history
+
+Use Git commits for individual changes and annotated tags for releases. Keep experiments on feature branches. Run ./build.ps1 in a clean Windows checkout to build and test both executables and refresh dist/ in place. Use -Destination to choose another fixed output location. VERSION.txt identifies the exact checkout. Download links above point to the published release.
 
 ## Build
 
