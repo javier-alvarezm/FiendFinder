@@ -35,6 +35,59 @@ function shape(r){
  }
  p.closePath();return p
 }
+let suggestions=[],choice=0
+function recommend(){
+ suggestions=[];choice=0
+ if(!clues.length)return
+ const spots=matches.flatMap(m=>m.spots)
+ if(spots.length<2)return
+ const last=clues.at(-1),edge=Number($('#limit').value)
+ // Group spawn points by the message they would generate at a proposed origin.
+ function score(name,x,y,f){
+ if(x<X||x>=X+W||y<Y||y>=Y+H||clues.some(c=>c.x===x&&c.y===y&&c.z===f))return
+ const buckets=new Uint32Array(48)
+ let squares=0,worst=0
+ for(const [a,b,z0] of spots){
+ const dx=a-x,dy=b-y,r=Math.max(Math.abs(dx),Math.abs(dy))
+ const dir=(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8
+ const floorBand=Math.sign(z0-f)+1
+ const key=r<=4?floorBand:r<=100?3+floorBand*8+dir:r<edge?27+dir:35+dir
+ const n=++buckets[key];squares+=2*n-1;worst=Math.max(worst,n)
+ }
+ if(worst===spots.length)return
+ const distance=Math.max(Math.abs(x-last.x),Math.abs(y-last.y))
+ const gain=1-squares/(spots.length*spots.length)
+ suggestions.push({name,x,y,f,gain,worst,size:spots.length,distance,score:gain/(1+distance/900)})
+ }
+ for(const [town,[x,y]] of Object.entries(towns))score(town,x,y,7)
+ for(const r of [5,15,40,85,150])for(let i=0;i<8;i++){
+ const angle=i*Math.PI/4
+ score(r+' tiles '+dirs[i],last.x+Math.round(Math.cos(angle))*r,last.y+Math.round(Math.sin(angle))*r,last.z)
+ }
+ suggestions.sort((a,b)=>b.score-a.score||a.worst-b.worst)
+}
+function showSuggestion(){
+ const s=suggestions[choice]
+ $('#nextCard').hidden=!clues.length||savedId!==null
+ $('#showNext').hidden=!s;$('#alternative').hidden=suggestions.length<2
+ $('#nextName').textContent=s?'Next cast · '+s.name:'No useful split'
+ $('#nextDesc').textContent=s?s.x+', '+s.y+' · Z'+s.f+' · ~'+Math.round(100*s.gain)+'% fewer spawn points on average. Approximate tile, check access.':'No suggested point separates the remaining spawns. Check the zone and clues.'
+}
+$('#alternative').onclick=()=>{choice=(choice+1)%suggestions.length;showSuggestion();draw()}
+$('#showNext').onclick=()=>{
+ const s=suggestions[choice];if(!s)return
+ focus=null;floor(s.f);cx=s.x;cy=s.y;scale=4;render()
+ say('Preview only. Click your actual casting tile before adding the next reading.')
+}
+function drawSuggestion(){
+ const s=suggestions[choice]
+ if(!s||s.f!==z||savedId!==null)return
+ const [x,y]=screen(s.x,s.y)
+ g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle='#bd9aff';g.strokeStyle='#261044';g.lineWidth=2
+ g.fillRect(-8,-8,16,16);g.strokeRect(-8,-8,16,16);g.restore()
+ g.save();g.font='bold 12px system-ui';g.textAlign='center';g.lineWidth=4;g.strokeStyle='#18112c';g.fillStyle='#e8d8ff';g.strokeText('NEXT',x,y-17);g.fillText('NEXT',x,y-17);g.restore()
+}
+
 function calculate(){
  matches=[];focus=null;bounds=null;zone=null
  for(const r of clues){[r.lo,r.hi]=ranges(r);r.path=shape(r)}
@@ -81,6 +134,7 @@ function draw(){
  }}
  if($('#labels').checked&&z===7)for(const [name,p] of Object.entries(towns))text(name,...screen(...p),'#fff0c3')
  clues.forEach((r,i)=>{let [x,y]=screen(r.x,r.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle='#ffbd54';g.fill();text(i+1,x,y+4,'white')})
+ drawSuggestion()
  if(pin){const [x,y]=screen(pin.x,pin.y);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,7);g.moveTo(x-18,y);g.lineTo(x+18,y);g.moveTo(x,y-18);g.lineTo(x,y+18);g.stroke()}
  if(focus){const [x,y]=screen(...focus.p);g.strokeStyle='#60ffe4';g.lineWidth=3;g.beginPath();g.arc(x,y,11,0,7);g.stroke();text(focus.name,x,y-20,'#77ffe1')}
 }
@@ -120,7 +174,7 @@ $('#kill').onclick=()=>{
  if(saveKills([entry,...kills]))say('✓ '+entry.name+' recorded. Reset for a new hunt or open Successful finds to undo.')
  render()
 }
-function render(){
+function render(){showSuggestion();
  $('#records').textContent='Successful finds · '+kills.length
  $('#kill').hidden=!focus&&savedId===null
  $('#kill').disabled=savedId!==null
@@ -149,7 +203,7 @@ function render(){
  }
  draw()
 }
-function update(){calculate();if(!clues.length)say('Click a casting tile, paste your message and press +.');render()}
+function update(){calculate();recommend();if(!clues.length)say('Click a casting tile, paste your message and press +.');render()}
 function floor(f){z=Math.max(0,Math.min(15,f));f=z;$('#up').disabled=z===0;$('#down').disabled=z===15;$('#coords').textContent='Z '+z+(z===7?' · Surface':'');$('#floor').value=f;img.src='maps/'+z+'.png'}
 img.onload=draw
 function setPin(x,y){

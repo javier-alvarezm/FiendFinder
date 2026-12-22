@@ -1,12 +1,12 @@
-# Fiend Finder · Beta 0.1.0
+# Fiend Finder · 0.1.0 Beta 2
 
-[English](#english) · [Español](#español) · [Português](#português) · [Downloads](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)
+[English](#english) · [Español](#español) · [Português](#português) · [Downloads](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)
 
 ## English
 
 Find possible fiendish monster locations by combining **exiva moe res** readings on a map. Everything is manual and local. The app never connects to Tibia, reads its windows or sends game inputs. The interface and spell parser use English.
 
-**[Download the beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)** and choose one file under Assets.
+**[Download the beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)** and choose one file under Assets.
 
 | File | Requirements |
 | --- | --- |
@@ -22,13 +22,15 @@ Find possible fiendish monster locations by combining **exiva moe res** readings
 3. Repeat from another position for the same target. Gold marks the overlap. Remove an incorrect reading with **×**. **Fit zone** returns to the surface.
 4. Click a candidate repeatedly to cycle through estimated spawns. Use **Found & killed** to record one success per hunt. **Reset** clears the clues. **Successful finds** keeps local history and lets you undo an entry.
 
+**Next cast** ranks nearby offsets and towns by how much they split matching spawn points, favoring shorter distances. Show previews the purple diamond. Use ↻ for alternatives. Select your real tile manually. Estimates weight all matching spawns equally and ignore walkability and display filters.
+
 **Limits.** The nearest fiend may change between casts. Unknown difficulty keeps all tiers. Spawn estimates come from a community server and may omit creatures or include ineligible ones. A match is a lead, not a confirmed spawn.
 
 ## Español
 
 Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de monstruos fiendish. Todo funciona de forma manual y local. La aplicación no se conecta a Tibia, no lee sus ventanas ni envía acciones al juego. La interfaz y los mensajes del hechizo están en inglés.
 
-**[Descarga la beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)** y elige un archivo en Assets.
+**[Descarga la beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)** y elige un archivo en Assets.
 
 - **FiendFinder-Portable.exe** es la opción recomendada para Windows x64. Incluye .NET y requiere [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 - **FiendFinder.exe** ocupa menos espacio y requiere .NET 10 Desktop Runtime y WebView2 en Windows x64.
@@ -39,13 +41,15 @@ Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de m
 3. Repite desde otra posición para el mismo objetivo. La zona dorada indica dónde coinciden las pistas. Usa **×** para quitar una pista y **Fit zone** para volver a la superficie.
 4. Pulsa varias veces el nombre de un monstruo para recorrer sus posibles ubicaciones. **Found & killed** registra un hallazgo por búsqueda. **Reset** borra las pistas y conserva el historial local. En **Successful finds** puedes deshacer un registro.
 
+**Next cast** recomienda otra posición según cuánto reduce las ubicaciones posibles y la distancia desde la última pista. Show muestra el rombo morado y ↻ ofrece alternativas. Marca tu casilla real. Se ponderan todos los puntos por igual sin comprobar el acceso ni aplicar filtros visuales.
+
 **Limitaciones.** El fiendish más cercano puede cambiar entre lanzamientos. La dificultad Unknown admite todos los niveles. Los datos provienen de un servidor comunitario y pueden omitir criaturas o incluir monstruos que no pueden ser fiendish. Las ubicaciones son estimaciones.
 
 ## Português
 
 Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish. O uso é manual e local. O aplicativo não se conecta ao Tibia, não lê janelas do jogo nem envia comandos. A interface e as mensagens da magia estão em inglês.
 
-**[Baixe a versão beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)** e escolha um arquivo em Assets.
+**[Baixe a versão beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.2)** e escolha um arquivo em Assets.
 
 - **FiendFinder-Portable.exe** é a opção recomendada para Windows x64. Inclui o .NET e requer o [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
 - **FiendFinder.exe** ocupa menos espaço e requer o .NET 10 Desktop Runtime e o WebView2 no Windows x64.
@@ -55,6 +59,8 @@ Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish.
 2. Clique em **Paste** e depois em **+**. Se o navegador bloquear a área de transferência, use Ctrl+V no campo da mensagem. Para testar, clique em **Example**.
 3. Repita de outra posição para o mesmo alvo. A área dourada mostra onde as pistas coincidem. Use **×** para remover uma pista e **Fit zone** para voltar à superfície.
 4. Clique várias vezes no nome do monstro para percorrer os possíveis locais de respawn. **Found & killed** registra um sucesso por busca. **Reset** limpa as pistas e mantém o histórico local. Em **Successful finds**, você pode desfazer um registro.
+
+**Next cast** sugere outra posição considerando a redução dos locais possíveis e a distância da última pista. Show exibe o losango roxo e ↻ oferece alternativas. Marque sua posição real. A estimativa dá o mesmo peso a todos os pontos e ignora o acesso e os filtros visuais.
 
 **Limitações.** O fiendish mais próximo pode mudar entre lançamentos. A dificuldade Unknown inclui todos os níveis. Os dados vêm de um servidor comunitário e podem omitir criaturas ou incluir monstros que não podem ser fiendish. Os locais são estimativas.
 
