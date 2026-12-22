@@ -158,18 +158,51 @@ function transit(start,end,mode){
  }
  return best
 }
+// Only walking changes need stairs. Boats, carpets and teleports arrive directly.
+function floorSteps(start,route){
+ const steps=[]
+ let from=start
+ for(const leg of route){
+  const delta=Math.sign(leg.p[2]-from[2])
+  if(!leg.ride&&delta){
+   const direction=delta>0?'down':'up'
+   for(let f=from[2];f!==leg.p[2];f+=delta){
+    // Known entrance or landing is the last reliable position.
+    const anchor=f===7&&!steps.at(-1)?.entrance?leg.p:from
+    const p=[anchor[0],anchor[1],f]
+    steps.push({p,change:delta,approach:anchor===leg.p,goal:leg.label,label:'Stop on Z'+f+' · Find a way '+direction+' to Z'+(f+delta)})
+    from=[p[0],p[1],f+delta]
+    steps.push({p:from,landing:true,label:'Z'+(f+delta)+' · Check your landing'})
+   }
+  }
+  steps.push(leg)
+  from=leg.p
+ }
+ return steps
+}
+function markRouteTile(x,y){
+ const trip=focus.hunt,step=trip.legs[trip.index]
+ if(z!==step.p[2])return say('Use Fit leg to return to Z'+step.p[2]+'.')
+ step.p=[x,y,z];step.marked=true
+ // Carry the new estimate through unmarked floors, never past a fixed waypoint.
+ for(const next of trip.legs.slice(trip.index+1)){
+  if(next.marked||(!next.landing&&!next.change))break
+  next.p=[x,y,next.p[2]]
+ }
+ showLeg(0)
+}
 function planTrip(){
  const {x,y,z:f}=clues.at(-1),start=[x,y,f],end=focus.p
  const tomb=tombs[$('#tomb').value],legs=[]
  if(tomb){
   const [name,entry,flame,exit]=tomb
-  if(f<=7||distance(start,flame)>150)legs.push({p:entry,label:name+' Tomb entrance'})
+  if(f<=7||distance(start,flame)>150)legs.push({p:entry,entrance:true,label:name+' Tomb entrance'})
   legs.push({p:flame,label:name+' · Stand on Mystic Flame'},
    {p:exit,label:'Drop 1 Scarab Coin in the coal basin. Confirm teleport',ride:true})
  }
  legs.push({p:end,label:'Find '+focus.name})
  const rides=legs[0].p===tomb?.[2]?[]:transit(start,legs[0].p,$('#travelMode').value)
- focus.hunt={start,legs:[...rides,...legs],index:0}
+ focus.hunt={start,legs:floorSteps(start,[...rides,...legs]),index:0}
  showLeg(0)
 }
 function currentLeg(){
@@ -179,11 +212,11 @@ function currentLeg(){
 function showLeg(delta){
  const trip=focus.hunt
  trip.index=Math.max(0,Math.min(trip.legs.length-1,trip.index+delta))
- const {from,p,ride}=currentLeg()
- const a=ride?p:from
+ const {from,p,ride,landing}=currentLeg()
+ const a=ride||landing?p:from
  cx=(a[0]+p[0])/2;cy=(a[1]+p[1])/2
  scale=Math.min(8,c.width*.72/(Math.abs(a[0]-p[0])+1),c.height*.55/(Math.abs(a[1]-p[1])+1))
- floor(ride?p[2]:a[2]);render()
+ floor(p[2]);render()
 }
 function renderTrip(){
  const trip=focus?.hunt
@@ -191,25 +224,30 @@ function renderTrip(){
  $('#hunt').textContent=trip?'Stop route':'Go to hunt'
  if(!trip)return
  $('#nextCard').hidden=true
- const {legs,index}=trip,{from,p,label,ride}=currentLeg()
+ const {legs,index}=trip,{from,p,label,ride,change,landing,marked,approach,goal}=currentLeg()
  const offsets=p.map((n,i)=>n-from[i]).map((n,i)=>n&&Math.abs(n)+' '+(n>0?['E','S','floors down']:['W','N','floors up'])[i]).filter(Boolean)
  $('#legTitle').textContent=(index+1)+'/'+legs.length+' · '+label
  $('#legDetail').textContent=(index?'':'Reading '+clues.length+' → ')+p.join(', ')+(ride?'':' · '+(offsets.join(' · ')||'Same tile'))
- $('#itinerary').textContent=legs.slice(index+1).map(l=>l.label).join(' → ')
+ if(change||landing){
+  const hint=approach&&!marked?goal+' · '+offsets.join(' · ')+' · ':''
+  $('#legDetail').textContent=hint+(marked?'Marked '+p.slice(0,2).join(', '):'Approximate position')+' · Click the map to mark '+(landing?'your landing.':'the stairs or hole.')
+ }
+ $('#itinerary').textContent=legs.slice(index+1).filter(l=>!l.change&&!l.landing).map(l=>l.label).join(' → ')
  $('#previousLeg').disabled=!index
- $('#nextLeg').textContent=index===legs.length-1?'Arrived':'Next →'
+ $('#nextLeg').textContent=index===legs.length-1?'Arrived':change?'Next '+(change>0?'↓':'↑'):'Next →'
 }
 function drawBearing(text){
  if(!focus?.hunt)return
- const {from,p,ride}=currentLeg(),[x,y]=screen(...from),[i,j]=screen(...p)
+ const {from,p,ride,change,landing,marked,approach}=currentLeg(),[x,y]=screen(...from),[i,j]=screen(...p)
  g.save()
- if(!ride){
+ if(z!==p[2]){g.restore();return}
+ if(!ride&&!landing&&(!change||marked||approach)){
  g.beginPath();g.moveTo(x,y);g.lineTo(i,j)
  g.strokeStyle='#081425';g.lineWidth=5;g.stroke()
  g.strokeStyle='#80ffea';g.lineWidth=3;g.setLineDash([8,5]);g.stroke();g.setLineDash([])
  }
  g.strokeStyle='#80ffea';g.lineWidth=3;g.beginPath();g.arc(i,j,15,0,7);g.stroke()
- text('Step '+(focus.hunt.index+1)+' · Z'+p[2],i,j+30,'#80ffea')
+ text((change||landing)&&!marked?'Approx. · Z'+p[2]:'Step '+(focus.hunt.index+1)+' · Z'+p[2],i,j+30,'#80ffea')
  g.restore()
 }
 $('#hunt').onclick=()=>{
@@ -421,7 +459,14 @@ c.onpointermove=e=>{
  if(drag){cx=drag[2]-(e.offsetX-drag[0])/scale;cy=drag[3]-(e.offsetY-drag[1])/scale;draw()}
  $('#coords').textContent=tile(e).join(' / ')+' · Z'+z
 }
-c.onpointerup=e=>{if(drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4)setPin(...tile(e));drag=null}
+c.onpointerup=e=>{
+ const click=drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4
+ drag=null
+ if(!click)return
+ const leg=focus?.hunt&&currentLeg()
+ if(leg?.change||leg?.landing)markRouteTile(...tile(e))
+ else setPin(...tile(e))
+}
 c.onpointercancel=()=>drag=null
 function resize(){c.width=c.clientWidth;c.height=c.clientHeight;draw()}
 const panel=$('main'),bar=$('#split')
