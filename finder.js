@@ -218,7 +218,7 @@ function render(){showSuggestion();
  $('#records').textContent='Successful finds · '+kills.length
  $('#kill').hidden=!focus&&savedId===null
  $('#kill').disabled=savedId!==null
- $('#kill').textContent=savedId!==null?'✓ Recorded · Reset for next hunt':'✓ Found & killed · '+(focus?.name||'')
+ $('#kill').textContent=savedId!==null?'✓ Recorded · Reset for next hunt':'✓ Found & killed'
 
  $('#total').textContent='Readings · '+clues.length
  const hist=$('#history');hist.replaceChildren()
@@ -232,7 +232,7 @@ function render(){showSuggestion();
  })
  const list=$('#list'),items=filtered();list.replaceChildren()
  $('#count').textContent='Candidates · '+items.length
- $('#info').textContent=focus?focus.p.join(' / ')+' · '+(focus.index+1)+' of '+focus.size:items.reduce((a,m)=>a+m.spots.length,0).toLocaleString()+' spawn points · Drag to pan · Scroll to zoom'
+ $('#info').textContent=focus?focus.name+' · '+focus.p.join(' / ')+' · '+(focus.index+1)+' of '+focus.size:items.reduce((a,m)=>a+m.spots.length,0).toLocaleString()+' spawn points · Drag to pan · Scroll to zoom'
  for(const {name,d,spots} of items){
  const btn=document.createElement('button'),detail=document.createElement('small'),t=document.createElement('div'),n=document.createElement('b')
  t.textContent=name;detail.textContent=(levels[d]||'?')+' · Z '+[...new Set(spots.map(p=>p[2]))].sort((a,b)=>a-b).join(', ')
@@ -309,7 +309,7 @@ $('#add').onclick=()=>{
  const r=parse($('#message').value)
  if(!r)return say('Could not read the spell. Paste one complete “The monster is…” message.')
  if(clues.some(k=>Object.entries({...pin,...r}).every(([key,val])=>k[key]===val)))return say('This reading is already saved.')
- clues.push({...pin,...r});pin=null;$('#message').value=$('#x').value=$('#y').value='';$('#filter').value='';update();if(bounds)fit()
+ clues.push({...pin,...r});pin=null;$('#message').value=$('#x').value=$('#y').value='';$('#filter').value='';if(panel.classList.contains('wide'))expand.click();update();if(bounds)fit()
 }
 $('#message').onkeydown=e=>{if(e.key==='Enter')$('#add').click()}
 $('#clear').onclick=()=>{savedId=null;clues=[];pin=null;$('#message').value=$('#x').value=$('#y').value=$('#filter').value='';$('#only').checked=false;floor(7);update();fit()}
@@ -332,5 +332,45 @@ c.onpointermove=e=>{
 c.onpointerup=e=>{if(drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4)setPin(...tile(e));drag=null}
 c.onpointercancel=()=>drag=null
 function resize(){c.width=c.clientWidth;c.height=c.clientHeight;draw()}
+const panel=$('main'),bar=$('#split'),expand=$('#expand')
+let desired=330
+try{desired=Number(localStorage.getItem('finder.sidebar'))||330}catch{}
+function setWidth(w,save=false){
+ const max=Math.max(255,Math.min(610,panel.clientWidth-358))
+ const width=Math.round(Math.max(255,Math.min(max,w)))
+ panel.style.setProperty('--side',width+'px')
+ bar.setAttribute('aria-valuemax',max)
+ bar.setAttribute('aria-valuenow',width)
+ if(save){
+ desired=width
+ try{localStorage.setItem('finder.sidebar',width)}catch{}
+ }
+}
+let offset=0
+bar.onpointerdown=e=>{
+ if(e.button!==0)return
+ offset=e.clientX-bar.getBoundingClientRect().right
+ bar.setPointerCapture(e.pointerId)
+ document.body.classList.add('sizing')
+}
+bar.onpointermove=e=>{
+ if(bar.hasPointerCapture(e.pointerId))setWidth(panel.getBoundingClientRect().right-e.clientX+offset,true)
+}
+bar.onlostpointercapture=()=>document.body.classList.remove('sizing')
+bar.ondblclick=()=>setWidth(330,true)
+bar.onkeydown=e=>{
+ const width=Number(bar.getAttribute('aria-valuenow'))
+ const keys={ArrowLeft:width+16,ArrowRight:width-16,Home:255,End:610,Enter:330}
+ if(Object.hasOwn(keys,e.key)){e.preventDefault();setWidth(keys[e.key],true)}
+}
+expand.onclick=()=>{
+ const wide=panel.classList.toggle('wide')
+ expand.textContent=wide?'Show panel':'Map only'
+ expand.setAttribute('aria-pressed',String(wide))
+}
+setWidth(desired)
+new ResizeObserver(()=>setWidth(desired)).observe(panel)
+new ResizeObserver(()=>{if(c.clientWidth!==c.width||c.clientHeight!==c.height)resize()}).observe(c)
+
 window.onresize=resize;resize();floor(7);fit()
 

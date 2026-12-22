@@ -6,7 +6,7 @@ class Program {
  [STAThread] static void Main(string[] args){
   ApplicationConfiguration.Initialize();
   bool test=args.Contains("--self-test");
-  using var form=new Form{Text="Fiend Finder  ·  TibiaTracker",Width=1320,Height=850,MinimumSize=new Size(720,580),StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(12,18,25),ShowInTaskbar=!test,Opacity=test?0:1};
+  using var form=new Form{Text="Fiend Finder  ·  TibiaTracker",Width=Math.Min(1320,Screen.PrimaryScreen!.WorkingArea.Width),Height=Math.Min(850,Screen.PrimaryScreen.WorkingArea.Height),MinimumSize=new Size(680,480),StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(12,18,25),ShowInTaskbar=!test,Opacity=test?0:1};
   if(test){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-30000,-30000);}
   var web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=form.BackColor};
   form.Controls.Add(web);

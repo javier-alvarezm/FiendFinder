@@ -22,20 +22,80 @@ aside{overflow:auto}#list{min-height:90px}
 #townSearch{width:100%;position:sticky;top:0;margin-bottom:4px}#jumpMenu small{display:block;text-align:right;margin:3px 4px 7px}
 .jumpRow:not([hidden]){display:grid;grid-template-columns:1fr 36px 36px;gap:4px;margin-bottom:4px}
 .jumpRow .city{text-align:left;border-color:transparent}.boat{color:#7edcff;grid-column:2}.carpet{color:#d4a9ff;grid-column:3}
+/* Size the map against its panel, including during a divider drag. */
+.map{container-type:inline-size;min-width:0}
+#split{display:none}
+#expand{color:var(--gold)}
+#actions{display:flex;gap:5px}
+#actions button{flex:1;padding:7px 3px}
+#actions:has(#kill[hidden]):has(#hunt[hidden]),#history:empty{display:none}
+aside{min-width:0;scrollbar-width:thin}
+aside>*{flex-shrink:0}
+#list{min-height:96px}
+@media(min-width:680px){
+main{--side:330px;grid-template-columns:minmax(0,1fr) 16px var(--side);gap:0;height:calc(100dvh - 163px);min-height:355px;margin:0 12px 6px}
+.map,aside{height:100%;min-height:0}
+nav{flex-wrap:nowrap}
+#message{flex-basis:0}
+#split{display:grid;place-items:center;cursor:col-resize;touch-action:none;outline-offset:-3px;border-radius:6px}
+#split:before{content:"";width:5px;height:56px;border-radius:5px;background:repeating-linear-gradient(#8494a7 0 3px,transparent 3px 7px)}
+#split:hover:before,#split:focus-visible:before,.sizing #split:before{background:var(--gold)}
+.sizing{user-select:none;cursor:col-resize}
+main.wide{grid-template-columns:1fr}
+main.wide #split,main.wide aside{display:none}
+}
+@media(max-width:679px){#expand{display:none}}
+@container (max-width:600px){
+.loc{left:7px;bottom:54px;gap:4px;padding:4px}
+.loc input{width:58px}
+#coords{bottom:11px;left:7px;right:auto;font-size:10px}
+.floors{bottom:6px;right:6px;padding:4px;gap:3px}
+.floors button{width:29px;padding:3px}
+.floors select{max-width:99px;font-size:12px}
+.controls{top:6px;left:6px;right:6px;gap:5px;padding:5px}
+.controls button,.loc button{font-size:12px;padding:6px}
+}
+@container (max-width:355px){#coords{bottom:102px}.controls{gap:4px}}
+@media(min-width:680px) and (max-height:810px), (min-width:680px) and (max-width:1000px){
+body{font-size:13px}
+header{display:none}
+nav{padding:7px 10px;gap:5px}
+nav button,nav input{padding:7px 9px}
+#add{padding:3px 14px}
+main{height:calc(100dvh - 80px);margin:0 8px 5px}
+aside{padding:9px;gap:6px}
+aside button,aside input,aside select{padding:6px}
+#history{max-height:17%}
+#history .item,#list button{padding:4px}
+#nextCard{padding:6px}
+#nextCard small,aside small{font-size:11px;line-height:1.3}
+#status{font-size:12px}
+#list{min-height:85px}
+#list .mobIcon{width:33px;height:33px}
+aside>small:last-child,aside hr{display:none}
+#records{padding:5px}
+footer{padding:0 12px 3px}
+}
+@media(min-width:680px) and (max-height:660px){
+#history{max-height:54px}
+#nextCard small{margin-top:2px}
+#limit{padding:4px}
+aside{gap:5px}
+}
 </style>
 <header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
-<nav><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button><button id="example">Example</button></nav>
+<nav><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button><button id="example">Example</button><button id="expand" aria-pressed="false">Map only</button></nav>
 <main><div class="map"><canvas></canvas>
 <div class="controls"><div id="jump"><button id="town" aria-controls="jumpMenu" aria-expanded="false">Jump to town ▾</button><div id="jumpMenu" hidden><input id="townSearch" aria-label="Search towns" placeholder="Search towns…" autocomplete="off"><small>Boat · Magic carpet</small></div></div><button id="minus">−</button><button id="plus">+</button><button id="fit">Fit zone</button><label><input id="labels" type="checkbox" checked> Towns</label><label><input id="points" type="checkbox"> Spawns</label><label><input id="guides" type="checkbox"> Guides</label></div>
 <div class="loc">X <input id="x" aria-label="X coordinate" inputmode="numeric"> Y <input id="y" aria-label="Y coordinate" inputmode="numeric"><button id="pin">Set origin</button></div><div class="floors" role="group" aria-label="Floor controls"><button id="up" title="Go up one floor" aria-label="Go up one floor">↑</button><select id="floor" aria-label="Map floor"></select><button id="down" title="Go down one floor" aria-label="Go down one floor">↓</button><button id="surface" title="Return to surface (Z 7)" aria-label="Return to surface">R</button></div><div id="coords">Click to set origin</div></div>
-<aside><div class="row"><b id="total">Readings · 0</b><select id="limit" aria-label="Very far threshold"><option value="251">Very far ≥ 251</option><option value="275">Very far ≥ 275</option></select></div>
+<div id="split" role="separator" tabindex="0" aria-label="Resize results panel" aria-orientation="vertical" aria-valuemin="255" title="Drag to resize · Double-click to reset"></div><aside><div class="row"><b id="total">Readings · 0</b><select id="limit" aria-label="Very far threshold"><option value="251">Very far ≥ 251</option><option value="275">Very far ≥ 275</option></select></div>
 <div id="history"></div><div id="status" role="status">1. Click your casting position on the map.<br>2. Paste the message and press +.<br>3. Repeat from another position.</div><div id="nextCard" hidden><div class="row"><b id="nextName"></b><div style="display:flex;gap:4px"><button id="showNext">Show</button><button id="alternative" title="Next alternative" aria-label="Next alternative">↻</button></div></div><small id="nextDesc"></small></div><hr>
 <div class="row"><b id="count">Candidates</b><label><input id="only" type="checkbox"> This floor</label></div>
 <input id="filter" placeholder="Filter monster names…" aria-label="Filter monster names">
-<small id="info">Drag to pan · Scroll to zoom</small><button hidden id="hunt">Go to hunt</button><small hidden id="bearing"></small><button hidden id="kill"></button><div id="list"></div>
+<small id="info">Drag to pan · Scroll to zoom</small><div id="actions"><button hidden id="hunt">Go to hunt</button><button hidden id="kill"></button></div><small hidden id="bearing"></small><div id="list"></div>
 <button id="records">Successful finds · 0</button><small>Estimated community spawns. Click a name repeatedly to cycle its locations. Enable Spawns for teal dots. They include other floors unless filtered.</small></aside></main>
 <dialog id="log"><div class="row"><b>Successful finds</b><button id="closeLog">Close</button></div><p>Manually recorded kills · Estimated spawn coordinates. Reset keeps these records.</p><div id="entries"></div></dialog><footer><details id="help"><summary>How it works · Coverage &amp; sources</summary>
-<p>Pick the floor where you cast, then click an exact tile. Town names select the center. The sail selects a dock and the sparkles select a magic carpet. Arrival tiles and floors are estimates from Canary NPC travel data. Readings show the nearest listed city only within 100 tiles of its center, measured in a straight line on the map. The gold area satisfies every direction and distance, assuming the same target. Changing towns can change the nearest fiend. Remove an inconsistent clue with ×. Select a monster and mark Found &amp; killed once per hunt. Reset starts another hunt and keeps your local history. The example fills the message field only.</p>
+<p>Drag the divider to resize the map. Double-click it to reset. Map only hides the results until you choose Show panel.</p><p>Pick the floor where you cast, then click an exact tile. Town names select the center. The sail selects a dock and the sparkles select a magic carpet. Arrival tiles and floors are estimates from Canary NPC travel data. Readings show the nearest listed city only within 100 tiles of its center, measured in a straight line on the map. The gold area satisfies every direction and distance, assuming the same target. Changing towns can change the nearest fiend. Remove an inconsistent clue with ×. Select a monster and mark Found &amp; killed once per hunt. Reset starts another hunt and keeps your local history. The example fills the message field only.</p>
 <p>The purple diamond previews a suggested cast. Show centers the map and ↻ cycles alternatives. Nearby offsets start at your last reading. The estimate weights all matching spawn records equally, including other floors, and favors shorter distances. It ignores display filters, terrain, routes and changing targets. Select your actual position manually.</p><p>Square distance · 0–4 nearby, 5–100 directional, 101 to the selected boundary minus one far, the rest very far. Higher floors have smaller Z. Near readings use your casting floor unless stated otherwise. The overlay shows horizontal constraints. Spawn matches also check floors and difficulty. Unknown leaves all difficulties open. A ? means missing classification, retained as a possibility.</p>
 <p>Map © Mathias Bynens, <a href="https://github.com/tibiamaps/tibia-map-data">TibiaMaps.io</a> (MIT). Estimated spawn coordinates and bestiary stars derived from <a href="https://github.com/opentibiabr/canary/tree/337610965a5b3466dd99f3bb1507b9ad04731607">Canary</a> (GPL v2). Includes unverified creatures, possibly bosses and ineligible monsters. Locations can differ from official Tibia or be missing. No live data. <a href="https://tibiadozero.com/en/ferramentas/mapa-fiendish">Distance reference</a>.</p><p>Monster artwork © CipSoft GmbH. Sources: TibiaWiki (joseluis2g, aditovita), Tibia.com, OTS.me and LordeTyrael/TibiaGlobalSprites. A question mark marks an unavailable sprite.</p></details></footer>
 <script src="icons.js"></script><script src="spawns.js"></script><script src="finder.js"></script></html>
