@@ -151,6 +151,13 @@ function saveKills(next){
  catch{say('Storage unavailable. Changes are only saved for this session.');kills=next;return false}
  kills=next;return true
 }
+function portrait(name){
+ const icon=document.createElement('img')
+ icon.className='mobIcon';icon.alt='';icon.loading='lazy'
+ icon.src=portraits[name]||portraits['?']
+ icon.title=portraits[name]?name:'Sprite unavailable'
+ return icon
+}
 function displayKills(){
  const entries=$('#entries');entries.replaceChildren()
  if(!kills.length)entries.textContent='No kills recorded yet.'
@@ -162,7 +169,7 @@ function displayKills(){
  undo.textContent='Undo'
  undo.onclick=()=>{if(k.id===savedId){savedId=null;say('Kill removed. Select a candidate to log a find.')}
  saveKills(kills.filter(a=>a.id!==k.id));displayKills();render()}
- row.append(label,undo);entries.append(row)
+ row.append(portrait(k.name),label,undo);entries.append(row)
  }
 }
 $('#records').onclick=()=>{displayKills();$('#log').showModal()}
@@ -196,7 +203,7 @@ function render(){showSuggestion();
  for(const {name,d,spots} of items){
  const btn=document.createElement('button'),detail=document.createElement('small'),t=document.createElement('div'),n=document.createElement('b')
  t.textContent=name;detail.textContent=(levels[d]||'?')+' · Z '+[...new Set(spots.map(p=>p[2]))].sort((a,b)=>a-b).join(', ')
- t.append(document.createElement('br'),detail);n.textContent=spots.length;btn.append(t,n)
+ t.append(document.createElement('br'),detail);n.textContent=spots.length;btn.append(portrait(name),t,n)
  if(focus?.name===name)btn.className='selected'
  btn.onclick=()=>{const index=focus?.name===name?(focus.index+1)%spots.length:0,p=spots[index];focus={name,p,index,size:spots.length};cx=p[0];cy=p[1];scale=6;floor(p[2]);render()}
  list.append(btn)

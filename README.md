@@ -82,3 +82,6 @@ For the portable build, change --self-contained to true and add -p:EnableCompres
 - [Distance reference](https://tibiadozero.com/en/ferramentas/mapa-fiendish). Default very far threshold is 251 tiles. An alternate 275 setting is available.
 
 Unofficial fan project. Windows binaries are unsigned. SHA256SUMS.txt lists the release checksums.
+
+### Monster portraits
+Static PNG artwork © CipSoft GmbH. Sources include [TibiaWiki images](https://github.com/joseluis2g/tibiawiki-monster-images), [respawn map images](https://github.com/aditovita/tibia-respawn-map-monster-images), [TibiaData](https://api.tibiadata.com/v4/creatures), [Tibia Global Sprites](https://github.com/LordeTyrael/TibiaGlobalSprites) and [OTS.me](https://outfit-images.ots.me/). The question mark indicates missing artwork. Some variants use a shared appearance.
