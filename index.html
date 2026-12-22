@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fiend Finder · TibiaTracker</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0c1219;color:#f3f4f7;font:14px system-ui;--gold:#ffd479;--line:#303a46;--muted:#a6b6c9}header,.row,nav,.controls,.loc{display:flex;align-items:center;gap:8px}header{padding:15px 20px;justify-content:space-between;border-bottom:1px solid var(--line)}h1{font-size:21px;letter-spacing:-.6px;margin:0}small,p,footer{color:var(--muted);line-height:1.55}small{font-size:12px}strong,summary,a{color:var(--gold)}nav{padding:12px 18px}button,input,select{font:inherit;color:inherit;background:#1d2734;border:1px solid #384555;border-radius:8px;padding:9px 11px;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover{background:#334456}input{background:#0f1620}input:focus,button:focus-visible{outline:2px solid var(--gold)}#message{flex:1}#add{background:var(--gold);color:#211809;font-weight:bold;font-size:20px;padding:5px 17px}#clear{color:#ffaaa5}main{display:grid;grid-template-columns:1fr 330px;gap:12px;margin:0 16px 12px;height:calc(100dvh - 165px);min-height:520px}aside,.map{background:#141d28;border:1px solid var(--line);border-radius:14px;overflow:hidden}aside{display:flex;flex-direction:column;padding:15px;gap:11px}.map{position:relative}canvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;background:#09111c}.controls,.loc,#coords{position:absolute;background:#0c141ef5;padding:7px;border-radius:10px;box-shadow:0 3px 12px #0004;flex-wrap:wrap}.controls{top:12px;left:12px;right:12px}.controls button,.controls select,.loc input,.loc button{padding:6px 8px}.loc{bottom:12px;left:12px}.loc input{width:72px}#coords{bottom:12px;right:12px;pointer-events:none;font:12px monospace}.row{justify-content:space-between}#list,#history{overflow:auto;scrollbar-width:thin;scrollbar-color:#435366 transparent}#history{max-height:24%;flex-shrink:0}#list{flex:1}#list button,.item{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;padding:9px 6px;gap:6px}#list button:hover,#list .selected{background:#263548}#list b{color:#72e0d5}#history button{padding:3px 8px}#status{color:#ffe4ae;font-size:13px}#filter{width:100%}label{font-size:12px}hr{border:0;border-top:1px solid var(--line);width:100%;margin:0}footer{padding:0 20px 12px;font-size:12px}#help{max-width:920px}svg{vertical-align:middle}#example{color:var(--gold)}@media(max-width:900px){main{grid-template-columns:1fr;height:auto}.map{height:65vh;min-height:445px}aside{height:600px}nav{flex-wrap:wrap}#message{flex-basis:100%}#coords{bottom:64px}header small{display:none}.loc{gap:3px}.loc input{width:60px}.controls{gap:4px}}
+*{box-sizing:border-box}body{margin:0;background:#0c1219;color:#f3f4f7;font:14px system-ui;--gold:#ffd479;--line:#303a46;--muted:#a6b6c9}header,.row,nav,.controls,.loc{display:flex;align-items:center;gap:8px}header{padding:15px 20px;justify-content:space-between;border-bottom:1px solid var(--line)}h1{font-size:21px;letter-spacing:-.6px;margin:0}small,p,footer{color:var(--muted);line-height:1.55}small{font-size:12px}strong,summary,a{color:var(--gold)}nav{padding:12px 18px}button,input,select{font:inherit;color:inherit;background:#1d2734;border:1px solid #384555;border-radius:8px;padding:9px 11px;min-width:0}button,select,summary{cursor:pointer}button:hover,select:hover{background:#334456}input{background:#0f1620}input:focus,button:focus-visible{outline:2px solid var(--gold)}#message{flex:1}#add{background:var(--gold);color:#211809;font-weight:bold;font-size:20px;padding:5px 17px}#clear{color:#ffaaa5}main{display:grid;grid-template-columns:1fr 330px;gap:12px;margin:0 16px 12px;height:calc(100dvh - 165px);min-height:520px}aside,.map{background:#141d28;border:1px solid var(--line);border-radius:14px;overflow:hidden}aside{display:flex;flex-direction:column;padding:15px;gap:11px}.map{position:relative}canvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;background:#09111c}.controls,.loc,#coords{position:absolute;background:#0c141ef5;padding:7px;border-radius:10px;box-shadow:0 3px 12px #0004;flex-wrap:wrap}.controls{top:12px;left:12px;right:12px}.controls button,.controls select,.loc input,.loc button{padding:6px 8px}.loc{bottom:12px;left:12px}.loc input{width:72px}#coords{bottom:12px;right:12px;pointer-events:none;font:12px monospace}.row{justify-content:space-between}#list,#history{overflow:auto;scrollbar-width:thin;scrollbar-color:#435366 transparent}#history{max-height:24%;flex-shrink:0}#list{flex:1}#list button,.item{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left;padding:9px 6px;gap:6px}#list button:hover,#list .selected{background:#263548}#list b{color:#72e0d5}#history button{padding:3px 8px}#status{color:#ffe4ae;font-size:13px}#filter{width:100%}label{font-size:12px}hr{border:0;border-top:1px solid var(--line);width:100%;margin:0}footer{padding:0 20px 12px;font-size:12px}#help{max-width:920px}svg{vertical-align:middle}@media(max-width:900px){main{grid-template-columns:1fr;height:auto}.map{height:65vh;min-height:445px}aside{height:600px}nav{flex-wrap:wrap}#message{flex-basis:100%}#coords{bottom:64px}header small{display:none}.loc{gap:3px}.loc input{width:60px}.controls{gap:4px}}
 
 .floors{position:absolute;right:12px;bottom:12px;display:flex;gap:5px;background:#0c141ef5;padding:7px;border-radius:10px;box-shadow:0 3px 12px #0004}
 .floors button,.floors select{padding:6px 8px}
@@ -25,7 +25,7 @@ aside{overflow:auto}#list{min-height:90px}
 /* Size the map against its panel, including during a divider drag. */
 .map{container-type:inline-size;min-width:0}
 #split{display:none}
-#expand{color:var(--gold)}
+
 #actions{display:flex;gap:5px}
 #actions button{flex:1;padding:7px 3px}
 #actions:has(#kill[hidden]):has(#hunt[hidden]),#history:empty{display:none}
@@ -41,10 +41,10 @@ nav{flex-wrap:nowrap}
 #split:before{content:"";width:5px;height:56px;border-radius:5px;background:repeating-linear-gradient(#8494a7 0 3px,transparent 3px 7px)}
 #split:hover:before,#split:focus-visible:before,.sizing #split:before{background:var(--gold)}
 .sizing{user-select:none;cursor:col-resize}
-main.wide{grid-template-columns:1fr}
-main.wide #split,main.wide aside{display:none}
+
+
 }
-@media(max-width:679px){#expand{display:none}}
+
 @container (max-width:600px){
 .loc{left:7px;bottom:54px;gap:4px;padding:4px}
 .loc input{width:58px}
@@ -82,9 +82,30 @@ footer{padding:0 12px 3px}
 #limit{padding:4px}
 aside{gap:5px}
 }
+#home{color:var(--gold);display:flex;align-items:center;gap:7px}
+#dashboard{width:min(640px,94vw);max-height:92dvh;padding:clamp(14px,3vw,26px);scrollbar-width:thin}
+#dashboard h2{margin:3px 0 14px;font-size:24px}
+#dashboard h3{margin:16px 0 9px;font-size:14px}
+.eyebrow{font-weight:700;font-size:11px;letter-spacing:1.4px;color:var(--gold)}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tools>*{display:grid;text-align:left;gap:5px;padding:14px;border-radius:10px}
+.tools button{background:#1b3042;border:1px solid #39546e}
+.tools button:hover{background:#233f54;border-color:var(--gold)}
+.tools button b{font-size:17px}
+.tools span{font-size:13px;color:#cfdeeb}
+#resume{background:linear-gradient(120deg,#16453f,#153237);border-color:#39746c}
+#resume:hover{border-color:#79e4c6}
+#resume small{color:#79e4c6}
+.tools>div,#recent:empty{background:#0e1721;border:1px solid var(--line);color:#bac8d8}
+#recent button{display:flex;width:100%;align-items:center;text-align:left;gap:10px;padding:5px 9px;margin:4px 0}
+#recent button small{margin-left:auto}
+#recent .mobIcon{width:32px;height:32px}
+#recent:empty{padding:14px;border-radius:8px;font-size:13px}
+#recent:empty:before{content:"Record a monster with Found & killed to see it here."}
+@media(max-width:680px){#home span{display:none}.tools>*{padding:9px}.tools button b{font-size:14px}}
 </style>
 <header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
-<nav><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button><button id="example">Example</button><button id="expand" aria-pressed="false">Map only</button></nav>
+<nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
 <main><div class="map"><canvas></canvas>
 <div class="controls"><div id="jump"><button id="town" aria-controls="jumpMenu" aria-expanded="false">Jump to town ▾</button><div id="jumpMenu" hidden><input id="townSearch" aria-label="Search towns" placeholder="Search towns…" autocomplete="off"><small>Boat · Magic carpet</small></div></div><button id="minus">−</button><button id="plus">+</button><button id="fit">Fit zone</button><label><input id="labels" type="checkbox" checked> Towns</label><label><input id="points" type="checkbox"> Spawns</label><label><input id="guides" type="checkbox"> Guides</label></div>
 <div class="loc">X <input id="x" aria-label="X coordinate" inputmode="numeric"> Y <input id="y" aria-label="Y coordinate" inputmode="numeric"><button id="pin">Set origin</button></div><div class="floors" role="group" aria-label="Floor controls"><button id="up" title="Go up one floor" aria-label="Go up one floor">↑</button><select id="floor" aria-label="Map floor"></select><button id="down" title="Go down one floor" aria-label="Go down one floor">↓</button><button id="surface" title="Return to surface (Z 7)" aria-label="Return to surface">R</button></div><div id="coords">Click to set origin</div></div>
@@ -94,8 +115,19 @@ aside{gap:5px}
 <input id="filter" placeholder="Filter monster names…" aria-label="Filter monster names">
 <small id="info">Drag to pan · Scroll to zoom</small><div id="actions"><button hidden id="hunt">Go to hunt</button><button hidden id="kill"></button></div><small hidden id="bearing"></small><div id="list"></div>
 <button id="records">Successful finds · 0</button><small>Estimated community spawns. Click a name repeatedly to cycle its locations. Enable Spawns for teal dots. They include other floors unless filtered.</small></aside></main>
+<dialog id="dashboard" aria-labelledby="dashboardTitle">
+<div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; 1.2.0 DEV</small><h2 id="dashboardTitle">Dashboard</h2></div><button id="backMap" aria-label="Close dashboard">✕</button></div>
+<div class="tools">
+<button id="resume"><small class="eyebrow">CURRENT HUNT</small><b>Fiend Finder ↗</b><span id="sessionStats"></span></button>
+<button id="viewLog"><small class="eyebrow">LOCAL HISTORY</small><b>Successful finds ↗</b><span id="killStats"></span></button>
+</div>
+<div class="row"><h3>Recent finds</h3><small>Choose a find to revisit its location</small></div>
+<div id="recent"></div>
+<h3>Planned tools</h3>
+<div class="tools"><div><b>Imbuements</b><small>Materials and costs</small></div><div><b>Wheel of Destiny</b><small>Build planner</small></div></div>
+</dialog>
 <dialog id="log"><div class="row"><b>Successful finds</b><button id="closeLog">Close</button></div><p>Manually recorded kills · Estimated spawn coordinates. Reset keeps these records.</p><div id="entries"></div></dialog><footer><details id="help"><summary>How it works · Coverage &amp; sources</summary>
-<p>Drag the divider to resize the map. Double-click it to reset. Map only hides the results until you choose Show panel.</p><p>Pick the floor where you cast, then click an exact tile. Town names select the center. The sail selects a dock and the sparkles select a magic carpet. Arrival tiles and floors are estimates from Canary NPC travel data. Readings show the nearest listed city only within 100 tiles of its center, measured in a straight line on the map. The gold area satisfies every direction and distance, assuming the same target. Changing towns can change the nearest fiend. Remove an inconsistent clue with ×. Select a monster and mark Found &amp; killed once per hunt. Reset starts another hunt and keeps your local history. The example fills the message field only.</p>
+<p>Drag the divider to resize the map. Double-click it to reset.</p><p>Pick the floor where you cast, then click an exact tile. Town names select the center. The sail selects a dock and the sparkles select a magic carpet. Arrival tiles and floors are estimates from Canary NPC travel data. Readings show the nearest listed city only within 100 tiles of its center, measured in a straight line on the map. The gold area satisfies every direction and distance, assuming the same target. Changing towns can change the nearest fiend. Remove an inconsistent clue with ×. Select a monster and mark Found &amp; killed once per hunt. Reset starts another hunt and keeps your local history.</p>
 <p>The purple diamond previews a suggested cast. Show centers the map and ↻ cycles alternatives. Nearby offsets start at your last reading. The estimate weights all matching spawn records equally, including other floors, and favors shorter distances. It ignores display filters, terrain, routes and changing targets. Select your actual position manually.</p><p>Square distance · 0–4 nearby, 5–100 directional, 101 to the selected boundary minus one far, the rest very far. Higher floors have smaller Z. Near readings use your casting floor unless stated otherwise. The overlay shows horizontal constraints. Spawn matches also check floors and difficulty. Unknown leaves all difficulties open. A ? means missing classification, retained as a possibility.</p>
 <p>Map © Mathias Bynens, <a href="https://github.com/tibiamaps/tibia-map-data">TibiaMaps.io</a> (MIT). Estimated spawn coordinates and bestiary stars derived from <a href="https://github.com/opentibiabr/canary/tree/337610965a5b3466dd99f3bb1507b9ad04731607">Canary</a> (GPL v2). Includes unverified creatures, possibly bosses and ineligible monsters. Locations can differ from official Tibia or be missing. No live data. <a href="https://tibiadozero.com/en/ferramentas/mapa-fiendish">Distance reference</a>.</p><p>Monster artwork © CipSoft GmbH. Sources: TibiaWiki (joseluis2g, aditovita), Tibia.com, OTS.me and LordeTyrael/TibiaGlobalSprites. A question mark marks an unavailable sprite.</p></details></footer>
 <script src="icons.js"></script><script src="spawns.js"></script><script src="finder.js"></script></html>

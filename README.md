@@ -4,6 +4,8 @@
 
 ## English
 
+**Dashboard** opens the current hunt, local history and the last three saved locations.
+
 Find possible fiendish monster locations by combining **exiva moe res** readings on a map. Everything is manual and local. The app never connects to Tibia, reads its windows or sends game inputs. The interface and spell parser use English.
 
 **[Download v1.0.1](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)** and choose one file under Assets.
@@ -28,6 +30,8 @@ Find possible fiendish monster locations by combining **exiva moe res** readings
 
 ## Español
 
+**Dashboard** permite volver a la búsqueda, consultar el historial y visitar las tres últimas ubicaciones guardadas.
+
 Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de monstruos fiendish. Todo funciona de forma manual y local. La aplicación no se conecta a Tibia, no lee sus ventanas ni envía acciones al juego. La interfaz y los mensajes del hechizo están en inglés.
 
 **[Descarga la versión 1.0.1](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v1.0.1)** y elige un archivo en Assets.
@@ -37,7 +41,7 @@ Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de m
 - **FiendFinder.html** se abre en un navegador moderno sin instalación.
 
 1. Selecciona el piso y marca la casilla exacta donde lanzaste el hechizo. Los accesos a ciudades son aproximados.
-2. Pulsa **Paste** y luego **+**. Si el navegador bloquea el portapapeles, usa Ctrl+V en el campo del mensaje. Puedes probar con **Example**.
+2. Pulsa **Paste** y luego **+**. Si el navegador bloquea el portapapeles, usa Ctrl+V en el campo del mensaje.
 3. Repite desde otra posición para el mismo objetivo. La zona dorada indica dónde coinciden las pistas. Usa **×** para quitar una pista y **Fit zone** para volver a la superficie.
 4. Pulsa varias veces el nombre de un monstruo para recorrer sus posibles ubicaciones. **Found & killed** registra un hallazgo por búsqueda. **Reset** borra las pistas y conserva el historial local. En **Successful finds** puedes deshacer un registro.
 
@@ -46,6 +50,8 @@ Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de m
 **Limitaciones.** El fiendish más cercano puede cambiar entre lanzamientos. La dificultad Unknown admite todos los niveles. Los datos provienen de un servidor comunitario y pueden omitir criaturas o incluir monstruos que no pueden ser fiendish. Las ubicaciones son estimaciones.
 
 ## Português
+
+**Dashboard** permite voltar à busca, consultar o histórico e visitar os três últimos locais salvos.
 
 Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish. O uso é manual e local. O aplicativo não se conecta ao Tibia, não lê janelas do jogo nem envia comandos. A interface e as mensagens da magia estão em inglês.
 
@@ -56,7 +62,7 @@ Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish.
 - **FiendFinder.html** abre em um navegador moderno sem instalação.
 
 1. Escolha o andar e marque o quadrado exato onde lançou a magia. Os atalhos de cidades são aproximados.
-2. Clique em **Paste** e depois em **+**. Se o navegador bloquear a área de transferência, use Ctrl+V no campo da mensagem. Para testar, clique em **Example**.
+2. Clique em **Paste** e depois em **+**. Se o navegador bloquear a área de transferência, use Ctrl+V no campo da mensagem.
 3. Repita de outra posição para o mesmo alvo. A área dourada mostra onde as pistas coincidem. Use **×** para remover uma pista e **Fit zone** para voltar à superfície.
 4. Clique várias vezes no nome do monstro para percorrer os possíveis locais de respawn. **Found & killed** registra um sucesso por busca. **Reset** limpa as pistas e mantém o histórico local. Em **Successful finds**, você pode desfazer um registro.
 

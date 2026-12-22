@@ -302,14 +302,14 @@ $('#up').onclick=()=>browseFloor(z-1)
 $('#down').onclick=()=>browseFloor(z+1)
 $('#surface').onclick=()=>browseFloor(7)
 $('#pin').onclick=()=>{setPin(Number($('#x').value),Number($('#y').value));if(pin){cx=pin.x;cy=pin.y;scale=Math.max(3,scale);draw()}}
-$('#example').onclick=()=>{$('#message').value='14:43 The monster is very far to the north. Be prepared to find a creature of difficulty level "Unknown".'}
+
 $('#paste').onclick=async()=>{try{$('#message').value=await navigator.clipboard.readText()}catch{$('#message').focus();say('Clipboard unavailable. Use Ctrl+V in the message field.')}}
 $('#add').onclick=()=>{
  if(!pin||pin.z!==z||pin.x!==+$('#x').value||pin.y!==+$('#y').value)return say('Click your casting tile or press Set origin on this floor first.')
  const r=parse($('#message').value)
  if(!r)return say('Could not read the spell. Paste one complete “The monster is…” message.')
  if(clues.some(k=>Object.entries({...pin,...r}).every(([key,val])=>k[key]===val)))return say('This reading is already saved.')
- clues.push({...pin,...r});pin=null;$('#message').value=$('#x').value=$('#y').value='';$('#filter').value='';if(panel.classList.contains('wide'))expand.click();update();if(bounds)fit()
+ clues.push({...pin,...r});pin=null;$('#message').value=$('#x').value=$('#y').value='';$('#filter').value='';update();if(bounds)fit()
 }
 $('#message').onkeydown=e=>{if(e.key==='Enter')$('#add').click()}
 $('#clear').onclick=()=>{savedId=null;clues=[];pin=null;$('#message').value=$('#x').value=$('#y').value=$('#filter').value='';$('#only').checked=false;floor(7);update();fit()}
@@ -332,7 +332,7 @@ c.onpointermove=e=>{
 c.onpointerup=e=>{if(drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4)setPin(...tile(e));drag=null}
 c.onpointercancel=()=>drag=null
 function resize(){c.width=c.clientWidth;c.height=c.clientHeight;draw()}
-const panel=$('main'),bar=$('#split'),expand=$('#expand')
+const panel=$('main'),bar=$('#split')
 let desired=330
 try{desired=Number(localStorage.getItem('finder.sidebar'))||330}catch{}
 function setWidth(w,save=false){
@@ -363,14 +363,32 @@ bar.onkeydown=e=>{
  const keys={ArrowLeft:width+16,ArrowRight:width-16,Home:255,End:610,Enter:330}
  if(Object.hasOwn(keys,e.key)){e.preventDefault();setWidth(keys[e.key],true)}
 }
-expand.onclick=()=>{
- const wide=panel.classList.toggle('wide')
- expand.textContent=wide?'Show panel':'Map only'
- expand.setAttribute('aria-pressed',String(wide))
-}
 setWidth(desired)
 new ResizeObserver(()=>setWidth(desired)).observe(panel)
 new ResizeObserver(()=>{if(c.clientWidth!==c.width||c.clientHeight!==c.height)resize()}).observe(c)
 
 window.onresize=resize;resize();floor(7);fit()
 
+
+const dashboard=$('#dashboard')
+$('#home').onclick=()=>{
+ openJump(false)
+ $('#sessionStats').textContent=clues.length?clues.length+(clues.length===1?' reading':' readings')+' · '+matches.length+(matches.length===1?' candidate':' candidates'):'Open the map to start a hunt'
+ $('#killStats').textContent=kills.length+' recorded · '+new Set(kills.map(k=>k.name)).size+' species'
+ const recent=$('#recent');recent.replaceChildren()
+ for(const record of kills.slice(0,3)){
+  const button=document.createElement('button'),place=document.createElement('small')
+  place.textContent=record.p.join(' / ')
+  button.append(portrait(record.name),record.name,place)
+  button.onclick=()=>{
+   dashboard.close()
+   const [x,y,f]=record.p
+   cx=x;cy=y;scale=6;floor(f);focus=null;render()
+   say('Viewing saved find · '+record.name+' · '+place.textContent+'. Click a tile to set an origin.')
+  }
+  recent.append(button)
+ }
+ dashboard.showModal()
+}
+$('#backMap').onclick=$('#resume').onclick=()=>dashboard.close()
+$('#viewLog').onclick=()=>{dashboard.close();$('#records').click()}
