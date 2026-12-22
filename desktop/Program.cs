@@ -1,0 +1,49 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Reflection;
+class Program {
+ const string Page="https://fiendfinder.invalid/";
+ [STAThread] static void Main(string[] args){
+  ApplicationConfiguration.Initialize();
+  bool test=args.Contains("--self-test");
+  using var form=new Form{Text="Fiend Finder  ·  TibiaTracker",Width=1320,Height=850,MinimumSize=new Size(720,580),StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(12,18,25),ShowInTaskbar=!test,Opacity=test?0:1};
+  if(test){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-30000,-30000);}
+  var web=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=form.BackColor};
+  form.Controls.Add(web);
+  void Fail(string s){
+   Environment.ExitCode=1;
+   if(test)File.WriteAllText("check.txt",s);
+   else MessageBox.Show(form,s,"Fiend Finder");
+   form.Close();
+  }
+  form.Shown+=async (_,_)=>{
+   try{
+    var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),test?"FiendFinderTest":"FiendFinder","WebView"));
+    await web.EnsureCoreWebView2Async(env);
+    var core=web.CoreWebView2;
+    core.Settings.AreHostObjectsAllowed=false;
+    core.Settings.IsWebMessageEnabled=false;
+    core.Settings.IsStatusBarEnabled=false;
+    core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+    core.WebResourceRequested+=(_,e)=>{
+     e.Response=e.Request.Uri==Page?env.CreateWebResourceResponse(Assembly.GetExecutingAssembly().GetManifestResourceStream("MapPage"),200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store"):env.CreateWebResourceResponse(null,403,"Offline","");
+    };
+    core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=Page;
+    core.NewWindowRequested+=(_,e)=>e.Handled=true;
+    core.PermissionRequested+=(_,e)=>e.State=e.Uri==Page&&e.IsUserInitiated&&e.PermissionKind==CoreWebView2PermissionKind.ClipboardRead?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
+    core.NavigationCompleted+=async (_,e)=>{
+     if(!e.IsSuccess){if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)Fail(e.WebErrorStatus.ToString());return;}
+     if(!test)return;
+     try{
+      await Task.Delay(700);
+      string result=await core.ExecuteScriptAsync("(()=>{if(!img.naturalWidth||!$('#labels').checked||$('#points').checked||$('#guides').checked)return false;setPin(32900,32100);$('#example').click();$('#add').click();if(!matches.length||z!==7)return false;const n=kills.length;$('#list button').click();if($('#kill').hidden)return false;$('#kill').click();$('#kill').click();if(kills.length!==n+1||!$('#kill').disabled)return false;$('#clear').click();if(JSON.parse(localStorage.getItem(recordKey)).length!==n+1)return false;$('#records').click();$('#entries button').click();return kills.length===n&&savedId===null})()");
+      File.WriteAllText("check.txt",result);
+      Environment.ExitCode=result=="true"?0:1;form.Close();
+     }catch(Exception ex){Fail(ex.Message);}
+    };
+    core.Navigate(Page);
+   }catch(Exception ex){Fail(ex.Message);}
+  };
+  Application.Run(form);
+ }
+}

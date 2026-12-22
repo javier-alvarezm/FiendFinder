@@ -1,0 +1,78 @@
+# Fiend Finder · Beta 0.1.0
+
+[English](#english) · [Español](#español) · [Português](#português) · [Downloads](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)
+
+## English
+
+Find possible fiendish monster locations by combining **exiva moe res** readings on a map. Everything is manual and local. The app never connects to Tibia, reads its windows or sends game inputs. The interface and spell parser use English.
+
+**[Download the beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)** and choose one file under Assets.
+
+| File | Requirements |
+| --- | --- |
+| FiendFinder-Portable.exe | Recommended for Windows x64. Includes .NET. Requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). |
+| FiendFinder.exe | Smaller Windows x64 build. Requires .NET 10 Desktop Runtime and WebView2. |
+| FiendFinder.html | Open locally in a modern browser. No installation. |
+
+1. Choose a floor and click the exact tile where you cast the spell. Town shortcuts are approximate.
+2. Click **Paste** and then **+**. If clipboard access is unavailable, use Ctrl+V in the message field. Try this example first.
+
+> 14:43 The monster is very far to the north. Be prepared to find a creature of difficulty level "Unknown".
+
+3. Repeat from another position for the same target. Gold marks the overlap. Remove an incorrect reading with **×**. **Fit zone** returns to the surface.
+4. Click a candidate repeatedly to cycle through estimated spawns. Use **Found & killed** to record one success per hunt. **Reset** clears the clues. **Successful finds** keeps local history and lets you undo an entry.
+
+**Limits.** The nearest fiend may change between casts. Unknown difficulty keeps all tiers. Spawn estimates come from a community server and may omit creatures or include ineligible ones. A match is a lead, not a confirmed spawn.
+
+## Español
+
+Combina las pistas de **exiva moe res** para encontrar posibles ubicaciones de monstruos fiendish. Todo funciona de forma manual y local. La aplicación no se conecta a Tibia, no lee sus ventanas ni envía acciones al juego. La interfaz y los mensajes del hechizo están en inglés.
+
+**[Descarga la beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)** y elige un archivo en Assets.
+
+- **FiendFinder-Portable.exe** es la opción recomendada para Windows x64. Incluye .NET y requiere [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **FiendFinder.exe** ocupa menos espacio y requiere .NET 10 Desktop Runtime y WebView2 en Windows x64.
+- **FiendFinder.html** se abre en un navegador moderno sin instalación.
+
+1. Selecciona el piso y marca la casilla exacta donde lanzaste el hechizo. Los accesos a ciudades son aproximados.
+2. Pulsa **Paste** y luego **+**. Si el navegador bloquea el portapapeles, usa Ctrl+V en el campo del mensaje. Puedes probar con **Example**.
+3. Repite desde otra posición para el mismo objetivo. La zona dorada indica dónde coinciden las pistas. Usa **×** para quitar una pista y **Fit zone** para volver a la superficie.
+4. Pulsa varias veces el nombre de un monstruo para recorrer sus posibles ubicaciones. **Found & killed** registra un hallazgo por búsqueda. **Reset** borra las pistas y conserva el historial local. En **Successful finds** puedes deshacer un registro.
+
+**Limitaciones.** El fiendish más cercano puede cambiar entre lanzamientos. La dificultad Unknown admite todos los niveles. Los datos provienen de un servidor comunitario y pueden omitir criaturas o incluir monstruos que no pueden ser fiendish. Las ubicaciones son estimaciones.
+
+## Português
+
+Combine pistas de **exiva moe res** para localizar possíveis monstros fiendish. O uso é manual e local. O aplicativo não se conecta ao Tibia, não lê janelas do jogo nem envia comandos. A interface e as mensagens da magia estão em inglês.
+
+**[Baixe a versão beta](https://github.com/javier-alvarezm/FiendFinder/releases/tag/v0.1.0-beta.1)** e escolha um arquivo em Assets.
+
+- **FiendFinder-Portable.exe** é a opção recomendada para Windows x64. Inclui o .NET e requer o [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **FiendFinder.exe** ocupa menos espaço e requer o .NET 10 Desktop Runtime e o WebView2 no Windows x64.
+- **FiendFinder.html** abre em um navegador moderno sem instalação.
+
+1. Escolha o andar e marque o quadrado exato onde lançou a magia. Os atalhos de cidades são aproximados.
+2. Clique em **Paste** e depois em **+**. Se o navegador bloquear a área de transferência, use Ctrl+V no campo da mensagem. Para testar, clique em **Example**.
+3. Repita de outra posição para o mesmo alvo. A área dourada mostra onde as pistas coincidem. Use **×** para remover uma pista e **Fit zone** para voltar à superfície.
+4. Clique várias vezes no nome do monstro para percorrer os possíveis locais de respawn. **Found & killed** registra um sucesso por busca. **Reset** limpa as pistas e mantém o histórico local. Em **Successful finds**, você pode desfazer um registro.
+
+**Limitações.** O fiendish mais próximo pode mudar entre lançamentos. A dificuldade Unknown inclui todos os níveis. Os dados vêm de um servidor comunitário e podem omitir criaturas ou incluir monstros que não podem ser fiendish. Os locais são estimativas.
+
+## Build
+
+Open index.html directly or run the following from the repository root with Node.js 22 and the .NET 10 SDK on Windows. The generated desktop/FiendFinder.html also works on its own.
+
+~~~powershell
+node bundle.cjs
+dotnet publish desktop/FiendFinder.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None
+~~~
+
+For the portable build, change --self-contained to true and add -p:EnableCompressionInSingleFile=true. Rename the published executable to FiendFinder-Portable.exe.
+
+## Data & credits
+
+- [TibiaMaps.io map data](https://github.com/tibiamaps/tibia-map-data) © Mathias Bynens · [MIT](maps/LICENSE.txt).
+- [Canary spawn and bestiary data](https://github.com/opentibiabr/canary/tree/337610965a5b3466dd99f3bb1507b9ad04731607/data-otservbr-global) · [GPL v2](Canary-GPL.txt). To regenerate spawns.js, check out that revision under canary/, copy data-otservbr-global/world/otservbr-monster.xml to spawns.xml in this repository root, then run node prepare.cjs.
+- [Distance reference](https://tibiadozero.com/en/ferramentas/mapa-fiendish). Default very far threshold is 251 tiles. An alternate 275 setting is available.
+
+Unofficial fan project. Windows binaries are unsigned. SHA256SUMS.txt lists the release checksums.

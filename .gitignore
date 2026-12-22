@@ -1,0 +1,7 @@
+desktop/bin/
+desktop/obj/
+desktop/FiendFinder.html
+canary/
+spawns.xml
+*.exe
+check.txt

@@ -1,0 +1,203 @@
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),img=new Image()
+const X=31744,Y=30976,W=2560,H=2048,dirs=['east','southeast','south','southwest','west','northwest','north','northeast'],levels=['harmless','trivial','easy','medium','hard','challenging']
+const towns={'Ab’Dendriel':[32732,31634],Ankrahmun:[33194,32853],Carlin:[32360,31782],Darashia:[33213,32454],Edron:[33217,31814],Farmine:[33023,31483],Issavi:[33921,31477],Kazordoon:[32649,31925],LibertyBay:[32317,32826],Marapur:[33842,32853],PortHope:[32594,32745],Rathleton:[33594,31899],Roshamuul:[33513,32363],Svargrond:[32212,31132],Thais:[32369,32241],Venore:[32957,32076],Yalahar:[32787,31276]}
+let cx=32800,cy=31992,scale=.58,z=7,pin=null,clues=[],matches=[],focus=null,bounds=null,drag=null,zone=null
+const say=t=>$('#status').textContent=t
+function parse(raw){
+ const s=raw.toLowerCase().replace(/[-–]/g,' ').replace(/\s+/g,' ').trim()
+ const m=s.match(/\b(?:the )?(?:monster|creature|fiend) is (?:standing )?(?:(above you|below you|next to you|beside you)|(?:(?:on a (higher|lower) level |(very far|far) )?to the ((?:north|south)(?: ?(?:east|west))?|east|west)\b))/)
+ if(!m)return null
+ const diff=s.match(/difficulty level\s*["'“”]?([a-z]+)/)?.[1]||'unknown'
+ if(diff!=='unknown'&&!levels.includes(diff))return null
+ return {d:m[1]?-1:dirs.indexOf(m[4].replace(' ','')),range:m[1]?'near':m[3]||'close',floor:m[1]?.split(' ')[0]||m[2]||(m[3]?'any':'same'),diff}
+}
+function ranges(r){
+ const n=+$('#limit').value
+ return {near:[0,4],close:[5,100],far:[101,n-1],'very far':[n,4000]}[r.range]
+}
+function accepts(r,x,y){
+ const dx=x-r.x,dy=y-r.y,dist=Math.max(Math.abs(dx),Math.abs(dy))
+ return dist>=r.lo&&dist<=r.hi&&(r.d<0||(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8===r.d)
+}
+function floorOK(r,f){
+ if(r.floor==='any')return true
+ if(['above','higher'].includes(r.floor))return f<r.z
+ if(['below','lower'].includes(r.floor))return f>r.z
+ return f===r.z
+}
+function shape(r){
+ const p=new Path2D()
+ if(r.d<0){p.rect(r.x-4.5,r.y-4.5,9,9);return p}
+ const a=r.d*Math.PI/4
+ for(const [radius,sign] of [[r.hi+.5,1],[r.lo-.5,-1]])for(const i of [-1,0,1]){
+ const t=a+sign*i*Math.PI/8,dx=Math.cos(t),dy=Math.sin(t),l=radius/Math.max(Math.abs(dx),Math.abs(dy))
+ p.lineTo(r.x+dx*l,r.y+dy*l)
+ }
+ p.closePath();return p
+}
+function calculate(){
+ matches=[];focus=null;bounds=null;zone=null
+ for(const r of clues){[r.lo,r.hi]=ranges(r);r.path=shape(r)}
+ if(!clues.length)return
+ zone=document.createElement('canvas');zone.width=W;zone.height=H
+ const h=zone.getContext('2d',{willReadFrequently:true})
+ h.translate(.5-X,.5-Y)
+ for(const r of clues)h.clip(r.path)
+ h.fillStyle='#ffdc54';h.fillRect(X-1,Y-1,W+2,H+2)
+ const pix=new Uint32Array(h.getImageData(0,0,W,H).data.buffer)
+ let l=W,t=H,b=-1,u=-1
+ for(let i=0;i<pix.length;i++)if(pix[i]){let x=i%W,y=Math.floor(i/W);l=Math.min(l,x);u=Math.max(u,x);t=Math.min(t,y);b=y}
+ if(b>=0)bounds=[X+l,Y+t,X+u,Y+b]
+ const valid=Array.from({length:16},(_,i)=>clues.every(r=>floorOK(r,i)))
+ const known=new Set(clues.map(r=>r.diff).filter(s=>s!=='unknown'))
+ if(known.size>1||!valid.some(Boolean))return say('Conflicting difficulty or floor clues. Check if the nearest fiend changed.')
+ for(const [name,d,positions] of species){
+ if(d>=0&&known.size&&!known.has(levels[d]))continue
+ const spots=positions.filter(([x,y,f])=>valid[f]&&clues.every(r=>accepts(r,x,y)))
+ if(spots.length)matches.push({name,d,spots})
+ }
+ say(!bounds?'No overlap. Check your positions or remove a clue.':!matches.length?'No recorded spawns in the overlap. Check the clues or search the gold area manually.':'Gold = shared search zone · '+matches.length+' possible species across all floors.')
+}
+const screen=(x,y)=>[(x-cx)*scale+c.width/2,(y-cy)*scale+c.height/2]
+function draw(){
+ g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c1622';g.fillRect(0,0,c.width,c.height)
+ g.imageSmoothingEnabled=false
+ const [a,b]=screen(X-.5,Y-.5)
+ if(img.complete&&img.naturalWidth)g.drawImage(img,a,b,W*scale,H*scale)
+ if(zone){
+ g.globalAlpha=.44;g.drawImage(zone,a,b,W*scale,H*scale);g.globalAlpha=1
+ g.save();g.translate(c.width/2-cx*scale,c.height/2-cy*scale);g.scale(scale,scale)
+ if($('#guides').checked){g.strokeStyle='#b3e9ffad';g.lineWidth=1.5/scale;g.setLineDash([7/scale,5/scale]);for(const r of clues)g.stroke(r.path)}
+ g.setLineDash([]);g.strokeStyle='#ffe052';g.lineWidth=4/scale
+ for(const r of clues)g.clip(r.path)
+ for(const r of clues)g.stroke(r.path)
+ g.restore()
+ }
+ const text=(s,x,y,color)=>{g.font='bold 12px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#09111e';g.strokeText(s,x,y);g.fillStyle=color;g.fillText(s,x,y)}
+ if($('#points').checked){
+ g.fillStyle='#55ffdf';for(const entry of filtered())for(const [x,y,f] of entry.spots){
+ if(focus&&focus.name!==entry.name)continue
+ const [i,j]=screen(x,y),w=scale>3?5:3;g.fillRect(i-w/2,j-w/2,w,w)
+ }}
+ if($('#labels').checked&&z===7)for(const [name,p] of Object.entries(towns))text(name,...screen(...p),'#fff0c3')
+ clues.forEach((r,i)=>{let [x,y]=screen(r.x,r.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle='#ffbd54';g.fill();text(i+1,x,y+4,'white')})
+ if(pin){const [x,y]=screen(pin.x,pin.y);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,7);g.moveTo(x-18,y);g.lineTo(x+18,y);g.moveTo(x,y-18);g.lineTo(x,y+18);g.stroke()}
+ if(focus){const [x,y]=screen(...focus.p);g.strokeStyle='#60ffe4';g.lineWidth=3;g.beginPath();g.arc(x,y,11,0,7);g.stroke();text(focus.name,x,y-20,'#77ffe1')}
+}
+function filtered(){
+ const term=$('#filter').value.toLowerCase()
+ return matches.filter(m=>m.name.toLowerCase().includes(term)).map(m=>$('#only').checked?{...m,spots:m.spots.filter(p=>p[2]===z)}:m).filter(m=>m.spots.length)
+}
+
+const recordKey='fiendFinder.kills.v1'
+let kills=[],savedId=null
+try{const data=JSON.parse(localStorage.getItem(recordKey)||'[]');if(Array.isArray(data))kills=data}catch{}
+function saveKills(next){
+ try{localStorage.setItem(recordKey,JSON.stringify(next))}
+ catch{say('Storage unavailable. Changes are only saved for this session.');kills=next;return false}
+ kills=next;return true
+}
+function displayKills(){
+ const entries=$('#entries');entries.replaceChildren()
+ if(!kills.length)entries.textContent='No kills recorded yet.'
+ for(const k of kills){
+ const row=document.createElement('div'),label=document.createElement('div'),sub=document.createElement('small'),undo=document.createElement('button')
+ row.className='item';label.textContent=k.name+' · Z'+k.p[2]
+ sub.textContent=k.p[0]+', '+k.p[1]+' · '+new Date(k.id).toLocaleString()
+ label.append(document.createElement('br'),sub)
+ undo.textContent='Undo'
+ undo.onclick=()=>{if(k.id===savedId){savedId=null;say('Kill removed. Select a candidate to log a find.')}
+ saveKills(kills.filter(a=>a.id!==k.id));displayKills();render()}
+ row.append(label,undo);entries.append(row)
+ }
+}
+$('#records').onclick=()=>{displayKills();$('#log').showModal()}
+$('#closeLog').onclick=()=>$('#log').close()
+$('#kill').onclick=()=>{
+ if(!focus||savedId!==null)return
+ savedId=Date.now()
+ const entry={id:savedId,name:focus.name,p:[...focus.p]}
+ if(saveKills([entry,...kills]))say('✓ '+entry.name+' recorded. Reset for a new hunt or open Successful finds to undo.')
+ render()
+}
+function render(){
+ $('#records').textContent='Successful finds · '+kills.length
+ $('#kill').hidden=!focus&&savedId===null
+ $('#kill').disabled=savedId!==null
+ $('#kill').textContent=savedId!==null?'✓ Recorded · Reset for next hunt':'✓ Found & killed · '+(focus?.name||'')
+
+ $('#total').textContent='Readings · '+clues.length
+ const hist=$('#history');hist.replaceChildren()
+ clues.forEach((r,i)=>{
+ const row=document.createElement('div');row.className='item'
+ const t=document.createElement('div'),sub=document.createElement('small'),del=document.createElement('button')
+ t.textContent=(i+1)+'. '+r.range+' '+(dirs[r.d]||'')+' · '+r.diff
+ sub.textContent=[r.x,r.y,'Z'+r.z,r.floor].join(' · ');t.append(document.createElement('br'),sub)
+ del.textContent='×';del.title='Remove reading';del.onclick=()=>{clues.splice(i,1);update()}
+ row.append(t,del);hist.append(row)
+ })
+ const list=$('#list'),items=filtered();list.replaceChildren()
+ $('#count').textContent='Candidates · '+items.length
+ $('#info').textContent=focus?focus.p.join(' / ')+' · '+(focus.index+1)+' of '+focus.size:items.reduce((a,m)=>a+m.spots.length,0).toLocaleString()+' spawn points · Drag to pan · Scroll to zoom'
+ for(const {name,d,spots} of items){
+ const btn=document.createElement('button'),detail=document.createElement('small'),t=document.createElement('div'),n=document.createElement('b')
+ t.textContent=name;detail.textContent=(levels[d]||'?')+' · Z '+[...new Set(spots.map(p=>p[2]))].sort((a,b)=>a-b).join(', ')
+ t.append(document.createElement('br'),detail);n.textContent=spots.length;btn.append(t,n)
+ if(focus?.name===name)btn.className='selected'
+ btn.onclick=()=>{const index=focus?.name===name?(focus.index+1)%spots.length:0,p=spots[index];focus={name,p,index,size:spots.length};cx=p[0];cy=p[1];scale=6;floor(p[2]);render()}
+ list.append(btn)
+ }
+ draw()
+}
+function update(){calculate();if(!clues.length)say('Click a casting tile, paste your message and press +.');render()}
+function floor(f){z=Math.max(0,Math.min(15,f));f=z;$('#up').disabled=z===0;$('#down').disabled=z===15;$('#coords').textContent='Z '+z+(z===7?' · Surface':'');$('#floor').value=f;img.src='maps/'+z+'.png'}
+img.onload=draw
+function setPin(x,y){
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<X||x>=X+W||y<Y||y>=Y+H)return say('Pick a tile inside the map.')
+ pin={x,y,z};$('#x').value=x;$('#y').value=y;focus=null;say('Origin set · '+x+', '+y+' · Z'+z+' · Paste a clue and press +.');render()
+}
+function fit(){
+ floor(7);if(pin)pin.z=7
+ const [l,t,r,b]=bounds||[31900,31000,34060,32900];cx=(l+r)/2;cy=(t+b)/2;scale=Math.max(.12,Math.min(22,c.width*.85/(r-l+1),c.height*.74/(b-t+1)));focus=null;render()
+}
+for(const name of Object.keys(towns))$('#town').add(new Option(name,name))
+for(let i=0;i<=15;i++)$('#floor').add(new Option('Z '+i+(i===7?' · Surface':''),i))
+$('#town').onchange=e=>{if(!e.target.value)return;[cx,cy]=towns[e.target.value];floor(7);scale=2;setPin(cx,cy);say('Approximate town center. Click your exact casting tile.');e.target.value=''}
+function browseFloor(f){floor(f);if(pin)pin.z=z;focus=null;render()}
+$('#floor').onchange=e=>browseFloor(+e.target.value)
+$('#up').onclick=()=>browseFloor(z-1)
+$('#down').onclick=()=>browseFloor(z+1)
+$('#surface').onclick=()=>browseFloor(7)
+$('#pin').onclick=()=>{setPin(Number($('#x').value),Number($('#y').value));if(pin){cx=pin.x;cy=pin.y;scale=Math.max(3,scale);draw()}}
+$('#example').onclick=()=>{$('#message').value='14:43 The monster is very far to the north. Be prepared to find a creature of difficulty level "Unknown".'}
+$('#paste').onclick=async()=>{try{$('#message').value=await navigator.clipboard.readText()}catch{$('#message').focus();say('Clipboard unavailable. Use Ctrl+V in the message field.')}}
+$('#add').onclick=()=>{
+ if(!pin||pin.z!==z||pin.x!==+$('#x').value||pin.y!==+$('#y').value)return say('Click your casting tile or press Set origin on this floor first.')
+ const r=parse($('#message').value)
+ if(!r)return say('Could not read the spell. Paste one complete “The monster is…” message.')
+ if(clues.some(k=>Object.entries({...pin,...r}).every(([key,val])=>k[key]===val)))return say('This reading is already saved.')
+ clues.push({...pin,...r});pin=null;$('#message').value=$('#x').value=$('#y').value='';$('#filter').value='';update();if(bounds)fit()
+}
+$('#message').onkeydown=e=>{if(e.key==='Enter')$('#add').click()}
+$('#clear').onclick=()=>{savedId=null;clues=[];pin=null;$('#message').value=$('#x').value=$('#y').value=$('#filter').value='';$('#only').checked=false;floor(7);update();fit()}
+$('#limit').onchange=update
+$('#fit').onclick=fit
+for(const id of ['points','labels','guides'])$('#'+id).onchange=draw
+$('#only').onchange=$('#filter').oninput=()=>{focus=null;render()}
+function zoom(amount,x=c.width/2,y=c.height/2){
+ const next=Math.max(.12,Math.min(32,scale*amount))
+ cx+=(x-c.width/2)*(1/scale-1/next);cy+=(y-c.height/2)*(1/scale-1/next);scale=next;draw()
+}
+$('#minus').onclick=()=>zoom(.66);$('#plus').onclick=()=>zoom(1.5)
+c.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,e.offsetX,e.offsetY)}
+const tile=e=>[Math.round(cx+(e.offsetX-c.width/2)/scale),Math.round(cy+(e.offsetY-c.height/2)/scale)]
+c.onpointerdown=e=>{if(e.button!==0)return;c.setPointerCapture(e.pointerId);drag=[e.offsetX,e.offsetY,cx,cy]}
+c.onpointermove=e=>{
+ if(drag){cx=drag[2]-(e.offsetX-drag[0])/scale;cy=drag[3]-(e.offsetY-drag[1])/scale;draw()}
+ $('#coords').textContent=tile(e).join(' / ')+' · Z'+z
+}
+c.onpointerup=e=>{if(drag&&Math.hypot(e.offsetX-drag[0],e.offsetY-drag[1])<4)setPin(...tile(e));drag=null}
+c.onpointercancel=()=>drag=null
+function resize(){c.width=c.clientWidth;c.height=c.clientHeight;draw()}
+window.onresize=resize;resize();floor(7);fit()
+
