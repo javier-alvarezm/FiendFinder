@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),img=new Image()
 const X=31744,Y=30976,W=2560,H=2048,dirs=['east','southeast','south','southwest','west','northwest','north','northeast'],levels=['harmless','trivial','easy','medium','hard','challenging']
-const towns={'Ab’Dendriel':[32732,31634],Ankrahmun:[33194,32853],Carlin:[32360,31782],Darashia:[33213,32454],Edron:[33217,31814],Farmine:[33023,31483],Issavi:[33921,31477],Kazordoon:[32649,31925],LibertyBay:[32317,32826],Marapur:[33842,32853],PortHope:[32594,32745],Rathleton:[33594,31899],Roshamuul:[33513,32363],Svargrond:[32212,31132],Thais:[32369,32241],Venore:[32957,32076],Yalahar:[32787,31276]}
+const towns={'Ab’Dendriel':[32732,31634],Ankrahmun:[33194,32853],Carlin:[32360,31782],Darashia:[33213,32454],Edron:[33217,31814],Farmine:[33023,31483],Issavi:[33921,31477],Kazordoon:[32649,31925],'Liberty Bay':[32317,32826],Marapur:[33842,32853],'Port Hope':[32594,32745],Rathleton:[33594,31899],Roshamuul:[33513,32363],Svargrond:[32212,31132],Thais:[32369,32241],Venore:[32957,32076],Yalahar:[32787,31276]}
 let cx=32800,cy=31992,scale=.58,z=7,pin=null,clues=[],matches=[],focus=null,bounds=null,drag=null,zone=null
 const say=t=>$('#status').textContent=t
 function parse(raw){
@@ -114,7 +114,7 @@ function calculate(){
 const screen=(x,y)=>[(x-cx)*scale+c.width/2,(y-cy)*scale+c.height/2]
 function huntInfo(){
  const [x,y,f]=focus.p,a=clues.at(-1),dx=x-a.x,dy=y-a.y,dz=f-a.z
- const town=Object.entries(towns).sort(([,p],[,q])=>Math.hypot(p[0]-x,p[1]-y)-Math.hypot(q[0]-x,q[1]-y))[0][0]
+ const town=nearestCity(x,y)
  const moves=[dx&&Math.abs(dx)+(dx>0?' east':' west'),dy&&Math.abs(dy)+(dy>0?' south':' north'),dz&&Math.abs(dz)+(dz>0?' floors down':' floors up')].filter(Boolean)
  return 'From cast '+clues.length+' (Z'+a.z+') · '+(moves.join(' · ')||'Same tile')+' → Z'+f+'. Nearest town on map: '+town+'. Direct offsets only. Terrain and stairs are not checked.'
 }
@@ -226,7 +226,7 @@ function render(){showSuggestion();
  const row=document.createElement('div');row.className='item'
  const t=document.createElement('div'),sub=document.createElement('small'),del=document.createElement('button')
  t.textContent=(i+1)+'. '+r.range+' '+(dirs[r.d]||'')+' · '+r.diff
- sub.textContent=[r.x,r.y,'Z'+r.z,r.floor].join(' · ');t.append(document.createElement('br'),sub)
+ sub.textContent=[nearestCity(r.x,r.y),r.x,r.y,'Z'+r.z,r.floor].join(' · ');t.append(document.createElement('br'),sub)
  del.textContent='×';del.title='Remove reading';del.onclick=()=>{clues.splice(i,1);update()}
  row.append(t,del);hist.append(row)
  })
@@ -254,9 +254,48 @@ function fit(){
  floor(7);if(pin)pin.z=7
  const [l,t,r,b]=bounds||[31900,31000,34060,32900];cx=(l+r)/2;cy=(t+b)/2;scale=Math.max(.12,Math.min(22,c.width*.85/(r-l+1),c.height*.74/(b-t+1)));focus=null;render()
 }
-for(const name of Object.keys(towns))$('#town').add(new Option(name,name))
 for(let i=0;i<=15;i++)$('#floor').add(new Option('Z '+i+(i===7?' · Surface':''),i))
-$('#town').onchange=e=>{if(!e.target.value)return;[cx,cy]=towns[e.target.value];floor(7);scale=2;setPin(cx,cy);say('Approximate town center. Click your exact casting tile.');e.target.value=''}
+const ports={'Ab’Dendriel':[32734,31668,6],Ankrahmun:[33092,32883,6],Carlin:[32387,31820,6],Darashia:[33289,32481,6],Edron:[33175,31764,6],Farmine:[33025,31553,14],Issavi:[33902,31464,6],Kazordoon:[32660,31957,15],'Liberty Bay':[32285,32892,6],'Port Hope':[32527,32784,6],Rathleton:[33479,31985,7],Roshamuul:[33494,32567,7],Svargrond:[32341,31108,6],Thais:[32310,32210,6],Venore:[32954,32022,6],Yalahar:[32816,31272,6]}
+const carpets={Darashia:[33270,32441,6],Edron:[33193,31783,3],Farmine:[32983,31539,1],'Femor Hills':[32536,31837,4],Issavi:[33957,31515,0],Kazordoon:[32588,31942,0],Marapur:[33805,32767,2],Svargrond:[32253,31097,4]}
+function nearestCity(x,y){
+ let best=Infinity,city=''
+ for(const [name,[a,b]] of Object.entries(towns)){
+ const d=(a-x)**2+(b-y)**2
+ if(d<best){city=name;best=d}
+ }
+ return city
+}
+const menu=$('#jumpMenu'),toggle=$('#town')
+function openJump(show){
+ menu.hidden=!show;toggle.setAttribute('aria-expanded',String(show))
+ if(show){$('#townSearch').value='';$('#townSearch').oninput();menu.scrollTop=0;$('#townSearch').focus()}
+}
+toggle.onclick=()=>openJump(menu.hidden)
+document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!e.target.closest('#jump'))openJump(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){openJump(false);toggle.focus()}})
+const sail='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2v13H3zm2 3 7 10h-7zM2 17h20l-4 5H6z"/></svg>'
+const magic='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="m10 3 2.5 7L19 13l-6.5 2.5L10 23l-2.5-7.5L1 13l6.5-3zM19 0l1.5 4L24 5.5 20.5 7 19 11l-1.5-4L14 5.5 17.5 4z"/></svg>'
+for(const name of [...Object.keys(towns),'Femor Hills'].sort()){
+ const row=document.createElement('div');row.className='jumpRow'
+ function jumpButton(kind,p,icon){
+ if(!p)return
+ const button=document.createElement('button')
+ if(icon)button.innerHTML=icon;else button.textContent=name
+ button.className=kind
+ button.title=name+' · '+({city:'Center',boat:'Boat',carpet:'Magic carpet'})[kind]+' · '+p.join(', ')
+ button.setAttribute('aria-label',button.title)
+ button.onclick=()=>{
+ openJump(false);[cx,cy]=p;floor(p[2]??7);scale=kind==='city'?2:5;setPin(cx,cy)
+ say(button.title+' · Approximate position. Adjust your tile if needed.')
+ }
+ row.append(button)
+ }
+ jumpButton('city',towns[name]||carpets[name])
+ jumpButton('boat',ports[name],sail);jumpButton('carpet',carpets[name],magic)
+ menu.append(row)
+}
+$('#townSearch').oninput=()=>{for(const row of menu.querySelectorAll('.jumpRow'))row.hidden=!row.textContent.toLowerCase().includes($('#townSearch').value.toLowerCase().trim())}
+
 function browseFloor(f){floor(f);if(pin)pin.z=z;focus=null;render()}
 $('#floor').onchange=e=>browseFloor(+e.target.value)
 $('#up').onclick=()=>browseFloor(z-1)
