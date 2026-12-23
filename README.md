@@ -116,7 +116,7 @@ Tracking is relative to the crop. Motion estimates can drift, especially with ov
 
 ### My routes and area matching
 
-Choose a monster, town or tomb and its nearest area and floor before tracing. The matcher searches within 180 tiles of that location on the chosen floor for the first 12 sections. Review the estimated start against the map. For other floors or missed sections, select the section and floor and press Match section. Set start lets you choose the recorded minimap scale in original video pixels per tile and click the first tile manually. Scroll to zoom, drag to pan and use Fit to reframe.
+Choose a monster, town or tomb and its nearest area and floor before tracing. The matcher searches within 280 tiles of that location on the chosen and adjacent floors for all sections with snapshots. Review the estimated start against the map. For other floors or missed sections, select the section and floor and press Match section. Set start lets you choose the recorded minimap scale in original video pixels per tile and click the first tile manually. Scroll to zoom, drag to pan and use Fit to reframe.
 
 Save route stores the sampled path, section placements and small cropped map snapshots in local IndexedDB. The original video is excluded. Open a saved route in the same app profile to replay or export it. Clearing app data removes the library. Matching uses bundled TibiaMaps floor maps. Estimates between anchors can drift.
 
@@ -141,3 +141,10 @@ Start in Hunting Routes on the bundled TibiaMaps.io map. Jump to a city or choos
 Choose a section in Section editor to extend it, insert a turn, move or remove a waypoint, or start a new floor. To add a floor, select Add next floor, choose the destination floor and click the landing tile. Editing the timeline creates an independent replay. Split here works on saved routes. Undo edit retains up to 20 recent section or marker edits in the working session.
 
 Choose a party role and a map icon, then click a tile. Icons are independent of the timed action tags. Remove deletes the closest marker. Click Done and Save route to persist changes. Each role represents a vocation, not an independently tracked character.
+
+
+### Recovery and OBS diagnostics
+
+Use Pick nearby tile before tracing to center the search. Issavi West · Goanna starts near the Z6 entrance. With a fresh 1280 × 720 recording it also sets the top-right crop for that layout. Verify the rectangle before tracing. Stop keeps the partial trace and starts matching. Match missing retries unaligned sections using saved snapshots. Changing the crop requires a fresh trace.
+
+OBS projector is an optional fallback where window sharing is supported. Select only a windowed OBS projector. The app rejects other sources if the picker does not identify a projector window. Local diagnostics retains the latest 100 events in the app profile. Save log creates a local file. Keep diagnostic files private and out of Git.

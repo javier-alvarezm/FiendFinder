@@ -31,10 +31,13 @@ class Program {
     try{await CameraPermission(CoreWebView2PermissionState.Default);}catch(NotImplementedException){}
     core.WebMessageReceived+=async (_,e)=>{
      if(e.Source!=Page)return;
+     var message=e.TryGetWebMessageAsString();
+     await Task.Yield();
+     if(form.IsDisposed)return;
      try{
-      if(e.WebMessageAsJson=="\"obs-release\""){
+      if(message=="obs-release"){
        await CameraPermission(CoreWebView2PermissionState.Default);
-      }else if(e.WebMessageAsJson=="\"obs-request\""){
+      }else if(message=="obs-request"){
        if(MessageBox.Show(form,"Allow camera access to find OBS Virtual Camera? Only the OBS video feed will be requested. No microphone.","Connect OBS",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes){
         core.PostWebMessageAsString("obs-denied");return;
        }

@@ -7,3 +7,11 @@ spawns.xml
 check.txt
 build/
 dist/
+
+# Private local diagnostics
+*.log
+*.log.*
+*.log-*
+[Ll]ogs/
+[Dd]iagnostics/
+FiendFinder-diagnostics*

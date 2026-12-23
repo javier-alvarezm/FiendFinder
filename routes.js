@@ -76,7 +76,7 @@ function disconnect(message){
  const running=liveRun
  if(running){clearTimeout(running.timer);liveRun=null;busy=false}
  if(stream){
-  const old=stream;stream=null
+  obsStatus("OBS disconnected.");const old=stream;stream=null
   for(const track of old.getTracks())track.stop()
   video.srcObject=null;video.removeAttribute('src');video.load()
   releaseCamera();crop.hidden=true;$('#emptyFilm').hidden=false
@@ -91,42 +91,99 @@ function disconnect(message){
 }
 $('#routeBack').addEventListener('click',()=>{if(stream)disconnect('OBS disconnected.')})
 window.addEventListener('pagehide',()=>{if(stream)disconnect()})
-async function connectOBS(){
+const logKey='ff.local.diagnostics'
+let events=[]
+try{events=JSON.parse(localStorage.getItem(logKey)||'[]').slice(-100)}catch{}
+function logEvent(event){
+ events.push(new Date().toISOString()+' '+event)
+ events=events.slice(-100)
+ try{localStorage.setItem(logKey,JSON.stringify(events))}catch{}
+ $('#diagnosticText').textContent=events.join('\n')
+}
+function obsStatus(text){
+ $('#obsStatus').textContent=text;logEvent(text)
+}
+$('#clearEvents').onclick=()=>{
+ events=[];$('#diagnosticText').textContent=''
+ try{localStorage.removeItem(logKey)}catch{}
+}
+$('#saveEvents').onclick=()=>download(new Blob([events.join('\n')],{type:'text/plain'}),'FiendFinder-diagnostics.log')
+logEvent('Hunting Routes loaded')
+let attempt=0,watchdog
+function armTimeout(id,delay){
+ clearTimeout(watchdog)
+ watchdog=setTimeout(()=>{
+  if(!connecting||attempt!==id)return
+  attempt++;connecting=false
+  if(stream)disconnect()
+  else releaseCamera()
+  obsStatus('Timed out. Check the camera permission prompt or use OBS projector.')
+  controls()
+ },delay)
+}
+async function connectOBS(projector=false){
+ const id=attempt
+ let feed
  try{
   if(!navigator.mediaDevices)throw Error('Camera API unavailable.')
-  const inputs=await navigator.mediaDevices.enumerateDevices()
-  const obs=inputs.find(d=>d.kind==='videoinput'&&/^OBS Virtual Camera(?:$|\s*\()/i.test(d.label)&&d.deviceId&&d.deviceId!=='default')
-  if(!obs)throw Error('OBS Virtual Camera unavailable. Start it in OBS and allow camera access for this app. No other camera opened.')
-  if($('#routes').hidden)throw Error('Connection cancelled.')
-  stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:obs.deviceId},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:15}},audio:false})
-  if($('#routes').hidden)throw Error('Connection cancelled.')
-  stream.getVideoTracks()[0].onended=()=>disconnect('OBS feed ended.')
+  if(projector){
+   obsStatus('Select only the OBS windowed projector in the picker.')
+   if(!navigator.mediaDevices.getDisplayMedia)throw Error('Window sharing unavailable in this runtime.')
+   feed=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'window'},audio:false,monitorTypeSurfaces:'exclude'})
+   const track=feed.getVideoTracks()[0]
+   if(track.getSettings().displaySurface!=='window'||!/(projector|proyector|projetor)/i.test(track.label)){
+    throw Error('Select an OBS windowed projector. Other sources are rejected.')
+   }
+  }else{
+   obsStatus('Looking for OBS Virtual Camera…')
+   const inputs=await navigator.mediaDevices.enumerateDevices()
+   const obs=inputs.find(d=>d.kind==='videoinput'&&/^OBS Virtual Camera(?:$|\s*\()/i.test(d.label)&&d.deviceId&&d.deviceId!=='default')
+   if(!obs)throw Error('OBS Virtual Camera unavailable. Start it in OBS and check camera permissions.')
+   if(id!==attempt||$('#routes').hidden)throw Error('Connection cancelled.')
+   obsStatus('OBS detected. Opening video…')
+   feed=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:obs.deviceId}},audio:false})
+  }
+  if(id!==attempt||$('#routes').hidden)throw Error('Connection cancelled.')
+  stream=feed
+  armTimeout(id,12000)
+  stream.getVideoTracks()[0].onended=()=>{if(stream===feed)disconnect('OBS feed ended.')}
   drawingMode(false);pauseRoute();saved=false;placing=false;camera=null
   $('#routes').classList.remove('savedLap');reset();box=null;crop.hidden=true
   if(url){URL.revokeObjectURL(url);url=null}
   $('#fileVideo').value='';video.removeAttribute('src');video.srcObject=stream
-  $('#filmName').textContent='LIVE · OBS Virtual Camera'
+  $('#filmName').textContent=projector?'LIVE · OBS projector':'LIVE · OBS Virtual Camera'
   $('#routeName').value=(hunt.value||'OBS')+' · '+new Date().toLocaleString()
   await video.play()
+  if(id===attempt&&stream===feed)obsStatus('Connected · '+video.videoWidth+' × '+video.videoHeight+' · Check the preview.')
  }catch(e){
+  if(feed)for(const t of feed.getTracks())t.stop()
+  if(id!==attempt)return
   if(stream)disconnect()
   else releaseCamera()
-  note.textContent=e.message
- }finally{connecting=false;controls()}
+  const reason=({NotAllowedError:'Access denied or picker cancelled.',NotReadableError:'Video unavailable. Restart Virtual Camera in OBS.',NotFoundError:'OBS device not found.'})[e.name]||(e.name==='Error'?e.message:'Unable to open OBS.')
+  obsStatus(e.name+' · '+reason);note.textContent=reason
+ }finally{if(id===attempt){clearTimeout(watchdog);connecting=false;controls()}}
 }
 if(host)host.addEventListener('message',e=>{
- if(!connecting)return
+ if(!connecting){if(e.data==='obs-ready'&&!stream)releaseCamera();return}
  if(e.data==='obs-ready')connectOBS()
- else if(e.data==='obs-denied'){connecting=false;controls();note.textContent='OBS camera access unavailable.'}
+ else if(e.data==='obs-denied'){clearTimeout(watchdog);connecting=false;controls();obsStatus('OBS camera permission denied or unavailable.')}
 })
-$('#obs').onclick=()=>{
+function startObs(projector){
  if(stream){disconnect('Disconnected. Save the lap to keep it.');return}
+ obsStatus(projector?'OBS projector requested.':'OBS connection requested.')
  if(connecting||busy)return
- if(points.length&&!confirm('Replace the current replay with OBS? Save your lap first if needed.'))return
- connecting=true;controls();note.textContent='Looking for OBS Virtual Camera…'
- if(host)host.postMessage('obs-request')
- else connectOBS()
+ if(points.length&&!confirm('Replace the current replay with OBS? Save your lap first if needed.')){obsStatus('Cancelled. Current replay kept.');return}
+ connecting=true;controls();armTimeout(++attempt,45000)
+ if(projector||!host)connectOBS(projector)
+ else{
+  obsStatus('Waiting for Windows camera approval…')
+  host.postMessage('obs-request')
+ }
 }
+$('#obs').onclick=()=>startObs(false)
+$('#projector').onclick=()=>startObs(true)
+
 async function liveSample(run){
  if(run!==liveRun)return
  try{
@@ -135,7 +192,7 @@ async function liveSample(run){
    const t=points.length?(performance.now()-run.start)/1000:0
    if(!points.length)run.start=performance.now()
    const p=capturePoint(run,t)
-   if(p.cut&&centerSpot()&&run.checked++<12){
+   if(p.cut&&centerSpot()&&p.image){
     const match=await locate(p.image,centerSpot(),+level.value)
     if(liveRun!==run)return
     p.anchor=match
@@ -487,13 +544,13 @@ function mapImage(z){
  }
  return maps.get(z)
 }
-const places=new Map([...Object.entries(towns).map(([name,p])=>[name,[[...p,7]]]),...tombs.map(([name,entry,flame])=>[name+' Tomb',[entry,flame]]),...species.map(([name,d,spots])=>[name,spots])])
+const places=new Map([['Issavi West · Goanna',[[33871,31604,6],[33799,31716,7]]],...Object.entries(towns).map(([name,p])=>[name,[[...p,7]]]),...tombs.map(([name,entry,flame])=>[name+' Tomb',[entry,flame]]),...species.map(([name,d,spots])=>[name,spots])])
 for(const name of [...places.keys()].sort())$('#huntList').append(new Option(name,name))
 for(let f=0;f<16;f++)level.add(new Option('Z'+f,f))
 level.value=7
 const cityMenu=$('#routeCity'),ideas=$('#ideas')
 for(const name of Object.keys(towns).sort())cityMenu.add(new Option(name,name))
-for(const name of ['Cobra Assassin','Cobra Scout','Asura Dawnfire','Dawnfire Asura','Midnight Asura','Werehyaena','Werelion','Burster Spectre','Gazer Spectre','Ripper Spectre','Lava Lurker','Ravenous Lava Lurker','Frost Flower Asura','Grim Reaper','Medusa','Silencer','Frazzlemaw','Guzzlemaw','Draken Warmaster','Draken Spellweaver','Quara Predator','Summer Court','Crazed Summer Vanguard','Crazed Winter Vanguard','Falcon Knight','Sphinx','Crypt Warden','Lost Soul','Rotworm','Cyclops','Dragon Lord','Demon','Bonebeast','Ancient Scarab',...tombs.map(t=>t[0]+' Tomb')]){
+for(const name of ['Issavi West · Goanna','Cobra Assassin','Cobra Scout','Asura Dawnfire','Dawnfire Asura','Midnight Asura','Werehyaena','Werelion','Burster Spectre','Gazer Spectre','Ripper Spectre','Lava Lurker','Ravenous Lava Lurker','Frost Flower Asura','Grim Reaper','Medusa','Silencer','Frazzlemaw','Guzzlemaw','Draken Warmaster','Draken Spellweaver','Quara Predator','Summer Court','Crazed Summer Vanguard','Crazed Winter Vanguard','Falcon Knight','Sphinx','Crypt Warden','Lost Soul','Rotworm','Cyclops','Dragon Lord','Demon','Bonebeast','Ancient Scarab',...tombs.map(t=>t[0]+' Tomb')]){
  if(places.has(name))ideas.add(new Option(name,name))
 }
 for(const menu of [cityMenu,ideas])menu.onchange=()=>{
@@ -501,13 +558,34 @@ for(const menu of [cityMenu,ideas])menu.onchange=()=>{
  hunt.value=menu.value;hunt.oninput();menu.value=''
  if(points.length)hint.textContent='Area chosen. Use Set start to realign or Draw route to start a new lap.'
 }
-function centerSpot(){return area.value?area.value.split(',').map(Number):null}
+let picking=false
+function customArea(value){
+ if(!value||!value.startsWith('pin:'))return
+ const coords=value.slice(4)
+ if(![...area.options].some(o=>o.value===value))area.add(new Option('Near '+coords,value))
+ area.value=value
+}
+$('#goanna').onclick=()=>{
+ hunt.value='Issavi West · Goanna';hunt.oninput()
+ $('#pixelScale').value=0
+ if(!saved&&ready()&&video.videoWidth===1280&&video.videoHeight===720&&!points.length)$('#obsLayout').click()
+}
+$('#nearStart').onclick=()=>{
+ if(busy)return
+ pauseRoute();endEdit();drawingMode(false)
+ if(!centerSpot()){hunt.value='Thais';hunt.oninput()}
+ picking=!picking;placing=picking;camera=null
+ $('#nearStart').textContent=picking?'Cancel pick':'Pick nearby tile'
+ refresh()
+}
+function centerSpot(){return area.value?area.value.replace(/^pin:/,'').split(',').map(Number):null}
 function chooseSpot(){
+ picking=false;$('#nearStart').textContent='Pick nearby tile'
  if(placing){placing=false;refresh()}
  const pos=centerSpot()
  if(pos)level.value=pos[2]
  camera=null;placing=false
- hint.textContent=pos?'Search within 180 tiles of '+pos.join(', ')+'. Confirm the floor before tracing.':'Select a listed hunt for world-map matching.'
+ hint.textContent=pos?'Search within 280 tiles of '+pos.join(', ')+'. Confirm the floor before tracing.':'Select a listed hunt for world-map matching.'
  if(!points.length)paint(0)
 }
 hunt.oninput=()=>{
@@ -545,48 +623,123 @@ function preview(){
  $('#routeStats').textContent='Area preview · Z'+level.value
  return true
 }
-// Search the selected floor using a sparse pass, then check finalists on denser samples.
+// Compare terrain at two resolutions. OBS downscaling blends several tiles into one pixel.
 async function locate(frame,origin,z){
  if(!origin||!frame)return null
- const im=mapImage(z);await im.decode()
- const cv=document.createElement('canvas');cv.width=cv.height=600
- const g=cv.getContext('2d')
- g.drawImage(im,X-origin[0]+300,Y-origin[1]+300)
- const rgb=g.getImageData(0,0,600,600).data,src=frame.data
- const ranked=[]
- for(const scale of +$('#pixelScale').value?[+$('#pixelScale').value]:[1,2,4,8,.5]){
-  const sx=box[2]/96/scale,sy=box[3]/96/scale
-  if(Math.max(sx,sy)>3||Math.min(sx,sy)<.16)continue
-  const sparse=[],dense=[]
-  for(let y=6;y<91;y+=4)for(let x=6;x<91;x+=4){
-   if(Math.abs(x-48)<7&&Math.abs(y-48)<7)continue
-   const i=(y*96+x)*4
-   const entry=[4*(Math.floor((y-47.5)*sy)*600+Math.floor((x-47.5)*sx)),src[i],src[i+1],src[i+2]]
-   dense.push(entry)
-   if(dense.length%17===1)sparse.push(entry)
-  }
-  function score(x,y,items){
-   let sum=0
-   for(const a of items){
-    const j=(600*y+x)*4+a[0]
-    sum+=Math.min(180,Math.abs(rgb[j]-a[1])+Math.abs(rgb[j+1]-a[2])+Math.abs(rgb[j+2]-a[3]))
+ const src=frame.data,ranked=[]
+ const scales=+$('#pixelScale').value?[+$('#pixelScale').value]:[2/3,4/3,1,2,4,8,.5]
+ const mid=424,size=848
+ const cv=document.createElement('canvas');cv.width=cv.height=size
+ const g=cv.getContext('2d',{willReadFrequently:true})
+ const small=document.createElement('canvas');small.width=small.height=size/2
+ const blur=small.getContext('2d',{willReadFrequently:true})
+ const floors=[z,z+1,z-1].filter(n=>n>=0&&n<16)
+ const samples=[]
+ for(let y=7;y<90;y+=4)for(let x=7;x<90;x+=4){
+  if(Math.abs(x-48)<7&&Math.abs(y-48)<7)continue
+  const i=(y*96+x)*4
+  samples.push([x,y,src[i],src[i+1],src[i+2]])
+ }
+ const visible=samples.filter(a=>a[2]+a[3]+a[4]>80)
+ if(visible.length<15)return null
+ for(const floor of floors){
+  const im=mapImage(floor);await im.decode()
+  g.fillStyle='black';g.fillRect(0,0,size,size)
+  g.drawImage(im,X-Math.round(origin[0])+mid,Y-Math.round(origin[1])+mid)
+  const raw=g.getImageData(0,0,size,size).data
+  blur.drawImage(cv,0,0,size/2,size/2);g.drawImage(small,0,0,size,size)
+  const smooth=g.getImageData(0,0,size,size).data
+  for(const scale of scales){
+   const sx=box[2]/96/scale,sy=box[3]/96/scale
+   if(Math.max(sx,sy)>3||Math.min(sx,sy)<.12)continue
+   const pixels=sx>=.85?smooth:raw
+   function pattern(list){
+    return list.map(([x,y,r,g,b])=>[4*(Math.floor((y-47.5)*sy)*size+Math.floor((x-47.5)*sx)),r,g,b])
    }
-   return sum/items.length
+   const dense=pattern(samples),quick=pattern([...samples.filter((_,i)=>i%31===4),...visible.filter((_,i)=>i%Math.ceil(visible.length/14)===0)])
+   function score(x,y,items,limit=180){
+    const base=(size*y+x)*4,cap=limit*items.length
+    let sum=0
+    for(let i=0;i<items.length;i++){
+     const a=items[i],j=base+a[0]
+     sum+=Math.min(180,Math.abs(pixels[j]-a[1])+Math.abs(pixels[j+1]-a[2])+Math.abs(pixels[j+2]-a[3]))
+     if(sum>=cap)return 180
+    }
+    return sum/items.length
+   }
+   const top=[]
+   let limit=90
+   for(let y=mid-280;y<=mid+280;y+=3)for(let x=mid-280;x<=mid+280;x+=3){
+    const e=score(x,y,quick,limit)
+    if(e>=limit)continue
+    top.push({x,y,e})
+    if(top.length>=96){top.sort((a,b)=>a.e-b.e);top.length=48;limit=top[47].e}
+   }
+   for(const a of top.sort((u,v)=>u.e-v.e).slice(0,48)){
+    let e=76,u,v
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+     const cost=score(a.x+i,a.y+j,dense,e)
+     if(cost<e){e=cost;u=a.x+i;v=a.y+j}
+    }
+    if(u!==undefined)ranked.push({x:u+Math.round(origin[0])-mid,y:v+Math.round(origin[1])-mid,z:floor,sx,sy,e,scale})
+   }
   }
-  const candidates=[]
-  for(let y=120;y<=480;y++)for(let x=120;x<=480;x++){
-   const e=score(x,y,sparse)
-   if(e<68)candidates.push({x,y,e})
-  }
-  candidates.sort((a,b)=>a.e-b.e)
-  for(const p of candidates.slice(0,100))ranked.push({x:p.x+origin[0]-300,y:p.y+origin[1]-300,z,sx,sy,e:score(p.x,p.y,dense)})
   await new Promise(r=>setTimeout(r,0))
  }
  ranked.sort((a,b)=>a.e-b.e)
  const best=ranked[0]
- if(!best||best.e>58||ranked.some(p=>p.e<best.e*1.1+4&&Math.hypot(best.x-p.x,best.y-p.y)>4))return null
+ if(!best||best.e>68)return null
+ const other=ranked.find(p=>p.z!==best.z||Math.hypot(best.x-p.x,best.y-p.y)>6)
+ if(other&&other.e<best.e*1.06+2)return null
  return best
 }
+
+async function matchGroup(group){
+ const first=group.items[0],frames=group.items.filter(p=>p.image)
+ for(const p of new Set([frames[0],frames[1],frames[Math.floor(frames.length/2)]])){
+  if(!p||abort)break
+  const match=await locate(p.image,centerSpot(),+level.value)
+  if(match){
+   match.x-=(p.x-first.x)*match.sx
+   match.y-=(p.y-first.y)*match.sy
+   return match
+  }
+ }
+ return null
+}
+async function matchMissing(){
+ if(!centerSpot())return
+ const missing=groups.filter(g=>!g.items[0].anchor&&g.items.some(p=>p.image))
+ $('#stopTrace').textContent='Stop matching'
+ for(const [i,group] of missing.entries()){
+  if(abort)break
+  $('#traceProgress').value=i/missing.length
+  note.textContent='Matching '+(i+1)+' / '+missing.length+' near '+hunt.value
+  group.items[0].anchor=await matchGroup(group)
+ }
+ regroup()
+}
+function summaryText(){
+ logEvent('Matched '+groups.filter(g=>g.items[0].anchor).length+' of '+groups.length+' sections')
+ return groups.filter(g=>g.items[0].anchor).length+' / '+groups.length+' sections mapped. Review estimated positions.'
+}
+$('#matchMissing').onclick=async()=>{
+ if(busy||!groups.length)return
+ if(!centerSpot()){hint.textContent='Choose the nearest hunt or city first.';return}
+ pauseRoute();endEdit();placing=false;busy=true;abort=false;controls()
+ try{await matchMissing();note.textContent=summaryText()}
+ catch(e){note.textContent=e.message}
+ finally{busy=false;controls();refresh()}
+}
+$('#obsLayout').onclick=()=>{
+ if(busy||saved||!ready())return
+ const rect=[1168/1280,22/720,72/1280,72/720]
+ applyBox(rect)
+ try{localStorage.setItem(cropKey,JSON.stringify(rect))}catch{}
+ note.textContent='Top-right minimap preset. Check the box before tracing.'
+ controls()
+}
+
 function world(p,first){
  const m=first.anchor
  return [m.x+(p.x-first.x)*m.sx,m.y+(p.y-first.y)*m.sy]
@@ -618,14 +771,15 @@ $('#expandRoute').onclick=e=>{
 $('#rematch').onclick=async()=>{
  const p=selected()
  if(!p||busy||!centerSpot()||drawing)return
- pauseRoute();busy=true;controls();hint.textContent='Checking area…'
+ pauseRoute();busy=true;abort=false;controls();hint.textContent='Checking area…'
  try{
-  const match=await locate(p.image,centerSpot(),+level.value)
-  if(match){p.anchor=match;camera=null;detectLap();refresh()}
+  const match=await matchGroup(groups[active])
+  if(match){p.anchor=match;camera=null;regroup();refresh();note.textContent=summaryText()}
   else hint.textContent='No confident match. Check the area and floor or use Set start.'
  }finally{busy=false;controls()}
 }
 $('#placeRoute').onclick=()=>{
+ picking=false;$('#nearStart').textContent='Pick nearby tile'
  endEdit()
  if(placing){placing=false;camera=null;refresh();return}
  if(!selected()||!centerSpot()||busy||drawing)return
@@ -657,6 +811,12 @@ trail.onpointermove=e=>{
  dragMap.moved=true;camera={x:v.x+(start[0]-x)/v.k,y:v.y+(start[1]-y)/v.k,k:v.k};refresh()
 }
 trail.onpointerup=e=>{
+ if(picking&&placing&&dragMap&&!dragMap.moved){
+  const {v}=dragMap,[dx,dy]=cursor(e)
+  customArea('pin:'+ [Math.round(v.x+dx/v.k),Math.round(v.y+dy/v.k),+level.value].join(','))
+  dragMap=null;picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
+  chooseSpot();refresh();$('#spotNote').textContent='Search near '+centerSpot().join(', ');return
+ }
  if((mode.value||kind.value)&&dragMap&&!dragMap.moved&&!placing){editTile(e);dragMap=null;return}
  if(drawing&&dragMap&&!dragMap.moved){appendPoint(e);dragMap=null;return}
  if(placing&&dragMap&&!dragMap.moved&&+$("#pixelScale").value){
@@ -722,7 +882,7 @@ $('#restoreRoute').onclick=protect(async()=>{
  if(!shelf.value)return
  const item=await storage(s=>s.get(shelf.value))
  drawingMode(false);pauseRoute();saved=true;placing=false;camera=null;reset()
- hunt.value=item.hunt;hunt.oninput();area.value=item.area;level.value=item.z;$('#pixelScale').value=item.scale
+ hunt.value=item.hunt;hunt.oninput();customArea(item.area);area.value=item.area;level.value=item.z;$('#pixelScale').value=item.scale
  box=item.box;points=item.points;$('#routeName').value=item.name
  $('#routes').classList.add('savedLap')
  $('#fileVideo').value='';$('#filmName').textContent=item.name
@@ -732,6 +892,10 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ $('#projector').disabled=busy||connecting||!!stream
+ $('#nearStart').disabled=$('#goanna').disabled=busy
+ $('#obsLayout').disabled=busy||saved||!ready()
+ $('#matchMissing').disabled=busy||!groups.length
  for(const el of [mode,kind,$('#deleteSection'),$('#undoEdit'),cityMenu,ideas])el.disabled=!!stream||busy
  $('#obs').textContent=stream?'Disconnect OBS':connecting?'Connecting…':'Connect OBS'
  $('#obs').disabled=connecting||busy&&!stream
@@ -751,6 +915,7 @@ function controls(){
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
 function reset(){
+ picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
  endEdit();historyEdits=[]
  lapEnd=0;pack=[];lastLegend="";$("#lapStatus").textContent="";$("#packLegend").replaceChildren()
  points=[];groups=[];active=-1;$('#segments').replaceChildren()
@@ -836,11 +1001,13 @@ function seekFrame(t){
 }
 $('#stopTrace').onclick=()=>{if(liveRun)disconnect('OBS stopped. Review and save this lap.');else abort=true}
 $('#trace').onclick=async()=>{
+ if(picking){hint.textContent='Click your nearby starting tile or cancel the pick first.';return}
  if(stream){
   camera=null;placing=false;reset();busy=true
   liveRun={frames:0,checked:0,width:video.videoWidth,height:video.videoHeight};controls();liveSample(liveRun);return
  }
  camera=null;placing=false;video.pause();reset();busy=true;abort=false;controls()
+ logEvent('Trace started · '+video.videoWidth+'x'+video.videoHeight+' crop '+Math.round(box[2])+'x'+Math.round(box[3]))
  const state={frames:0}
  const duration=video.duration
  try{
@@ -854,17 +1021,12 @@ $('#trace').onclick=async()=>{
   if(points.length<2||points.every(p=>p.cut)){
    reset();note.textContent='No reliable matches. Try a tighter crop or a clearer video.'
   }else{
-   if(centerSpot()&&!abort){
-    let checked=0
-    for(const p of points){
-     if(!p.cut||!p.image)continue
-     if(abort||checked>=12)break
-     note.textContent='Matching section '+(++checked)+' on Z'+level.value
-     p.anchor=await locate(p.image,centerSpot(),+level.value)
-    }
-   }
-   regroup();await seekFrame(0)
-   note.textContent=(abort?'Partial trace':'Trace ready')+' · '+groups.length+(groups.length===1?' section.':' sections.')+' Check gaps before sharing.'
+   const partial=abort
+   abort=false
+   regroup()
+   try{await matchMissing();note.textContent=(partial?'Partial trace':'Trace ready')+' · '+summaryText()}
+   catch(e){note.textContent='Trace kept. Matching failed: '+e.message}
+   await seekFrame(0)
   }
  }catch(e){reset();note.textContent=e.message}
  finally{busy=false;controls();paint(video.currentTime)}
@@ -939,7 +1101,7 @@ function paint(t){
  ctx.fillStyle='#09111c';ctx.fillRect(0,0,720,540)
  ctx.font='bold 20px system-ui';ctx.fillStyle='#bed1e1'
  if(!groups.length||placing){
-  if(placing)hint.textContent="Click the first tile of this section. Scroll to zoom and drag to pan."
+  if(placing)hint.textContent=picking?'Click near the start to center the search. Drag to pan.':'Click the first tile of this section. Scroll to zoom and drag to pan.'
   if(preview())return
   ctx.fillText('Your minimap trail will appear here',185,275)
   $('#routeStats').textContent='Waiting for trace';return

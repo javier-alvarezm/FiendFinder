@@ -253,11 +253,11 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <input id="routeName" placeholder="Name this lap" maxlength="72" aria-label="Route name"><button id="storeRoute">Save route</button><small id="storageNote" role="status"></small>
 </div>
 <div class="shelf">
-<div class="routeBar"><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
+<div class="routeBar"><button id="nearStart">Pick nearby tile</button><button id="goanna">Issavi West · Goanna</button><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
 <div class="routeBar"><b>Hunting spot</b><input list="huntList" id="huntInput" placeholder="Search monster, tomb or town" aria-label="Search hunts"><datalist id="huntList"></datalist><select id="huntArea" aria-label="Spawn area"></select>
 <label>Floor <select id="huntZ"></select></label>
-<label>Zoom <select id="pixelScale"><option value="0">Auto</option><option value="0.5">½ px/tile</option><option value="1">1 px/tile</option><option value="2">2 px/tile</option><option value="4">4 px/tile</option><option value="8">8 px/tile</option></select></label></div>
-<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div>
+<label>Zoom <select id="pixelScale"><option value="0">Auto</option><option value="0.6666666666666666">⅔ px/tile</option><option value="0.5">½ px/tile</option><option value="1">1 px/tile</option><option value="2">2 px/tile</option><option value="4">4 px/tile</option><option value="8">8 px/tile</option></select></label></div>
+<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="matchMissing">Match missing</button><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div>
 </div>
 <div class="studio">
 <div class="well"><div id="editPane">
@@ -271,7 +271,9 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 </div>
 
 <div class="routeBar"><label class="loadFilm">Choose video<input id="fileVideo" type="file" accept="video/*"></label><small id="filmName">MP4 or WebM · stays on this device</small></div>
-<div class="routeBar"><button id="obs">Connect OBS</button><button id="clearBox">Reset square</button><small>Virtual Camera · video only</small></div>
+<div class="routeBar"><button id="obs">Connect OBS</button><button id="projector">OBS projector</button><button id="obsLayout">Top-right preset</button><button id="clearBox">Reset square</button><small>Virtual Camera · video only</small></div>
+<small id="obsStatus" role="status">For projector mode choose Windowed Projector (Preview) in OBS first.</small>
+<details><summary>Local diagnostics</summary><pre style="white-space:pre-wrap;max-height:150px;overflow:auto" id="diagnosticText"></pre><button id="saveEvents">Save log</button><button id="clearEvents">Clear log</button></details>
 <div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
 
 <p>Pause on a clear frame. Drag a box around just the moving minimap, centered on your character. Keep the zoom fixed and leave out borders and buttons.</p>
