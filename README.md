@@ -103,3 +103,7 @@ Unofficial fan project. Windows binaries are unsigned. SHA256SUMS.txt lists the 
 
 ### Monster portraits
 Static PNG artwork © CipSoft GmbH. Sources include [TibiaWiki images](https://github.com/joseluis2g/tibiawiki-monster-images), [respawn map images](https://github.com/aditovita/tibia-respawn-map-monster-images), [TibiaData](https://api.tibiadata.com/v4/creatures), [Tibia Global Sprites](https://github.com/LordeTyrael/TibiaGlobalSprites) and [OTS.me](https://outfit-images.ots.me/). The question mark indicates missing artwork. Some variants use a shared appearance.
+
+### Signing Windows releases
+
+Install Windows SDK SignTool on PATH and a publicly trusted code-signing certificate with its private key in CurrentUser\My. From a clean checkout, run `./build.ps1 -SigningThumbprint <certificate-thumbprint>`. Both Windows editions must pass Authenticode and timestamp checks before packaging. Use `-TimestampUrl` to select another RFC 3161 service. Never commit a private key. Omitting the thumbprint creates an unsigned development build.

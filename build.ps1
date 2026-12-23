@@ -1,7 +1,22 @@
-param([string]$Destination = (Join-Path $PSScriptRoot 'dist'))
+param(
+    [string]$Destination = (Join-Path $PSScriptRoot 'dist'),
+    [ValidatePattern('^[0-9a-fA-F]{40}$')]
+    [string]$SigningThumbprint,
+    [string]$TimestampUrl = 'http://timestamp.digicert.com'
+)
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try {
+    if ($SigningThumbprint) {
+        $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
+            Where-Object { $_.Thumbprint -eq $SigningThumbprint -and $_.HasPrivateKey }
+        if (!$cert -or !$cert.Verify()) {
+            throw 'A valid trusted code-signing certificate with a private key is required in CurrentUser\My.'
+        }
+        $signTool = (Get-Command signtool.exe -CommandType Application -ErrorAction Stop).Source
+    } else {
+        Write-Warning 'Unsigned build. Use -SigningThumbprint for an Authenticode release.'
+    }
     $revision = git rev-parse --short HEAD
     if ($LASTEXITCODE) { throw 'Run from a Git checkout.' }
     if (git status --porcelain) { throw 'Commit the intended changes first so the source archive matches the build.' }
@@ -18,6 +33,15 @@ try {
         dotnet publish desktop/FiendFinder.csproj -c Release -r win-x64 --self-contained $sc -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=$sc -p:DebugType=None "-p:InformationalVersion=$($label.Substring(1))+$revision" -p:IncludeSourceRevisionInInformationalVersion=false -o $target
         if ($LASTEXITCODE) { throw "Build failed for $variant" }
         $exe = Join-Path $target 'FiendFinder.exe'
+        if ($SigningThumbprint) {
+            & $signTool sign /sha1 $SigningThumbprint /fd SHA256 /tr $TimestampUrl /td SHA256 $exe
+            if ($LASTEXITCODE) { throw "Signing failed for $variant" }
+            $signature = Get-AuthenticodeSignature -LiteralPath $exe
+            if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate -or
+                $signature.SignerCertificate.Thumbprint -ne $SigningThumbprint) {
+                throw "Signature or timestamp verification failed for $variant"
+            }
+        }
         $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $stage -WindowStyle Hidden -PassThru
         if (!$test.WaitForExit(30000) -or $test.ExitCode -ne 0) { throw "Self-test failed for $variant" }
         $name = if ($sc -eq 'true') {'FiendFinder-Portable.exe'} else {'FiendFinder.exe'}
