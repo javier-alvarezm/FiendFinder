@@ -317,7 +317,7 @@ async function liveSample(run){
     p.anchor=match
    }
    if(p.cut)regroup()
-   else{groups.at(-1).items.push(p);if(!lapEnd&&points.length%3===0)detectLap()}
+   else{groups.at(-1).items.push(p);if(points.length%10===0)groups.at(-1).zoneMobs=null;if(!lapEnd&&points.length%3===0)detectLap()}
    refresh();$('#clockFilm').textContent=time(t)
    note.textContent='LIVE · '+time(t)+' · '+points.length+' samples'+(lapEnd?' · Lap detected':'')
    if(points.length>=9000||run.frames>=1200||groups.length>=120){disconnect('Live limit reached. Review and save your trace.');return}
@@ -332,13 +332,77 @@ const point=e=>{
 }
 const colors={Party:'#6ce7dc',EK:'#ff626c',RP:'#6fa4ff',MS:'#b798ff',ED:'#36dfa8',EM:'#ffc245'}
 let role='Party',drawing=false,lapEnd=0,pack=[],lastLegend='',videoFrame=0
+const rosterFields={}
+function roster(){return Object.fromEntries(Object.entries(rosterFields).map(([r,input])=>[r,input.value.trim()]))}
+function loadRoster(data={}){
+ for(const [r,input] of Object.entries(rosterFields))input.value=data[r]||''
+}
+function member(r){return rosterFields[r]?.value.trim()||r}
+for(const r of Object.keys(colors).slice(1)){
+ const input=document.createElement('input'),label=document.createElement('label')
+ input.placeholder=r==='ED'?'Chilote Loco':'Player name';input.maxLength=30
+ input.setAttribute('aria-label',r+' player name')
+ label.style.color=colors[r];label.append(r,input);$('#roster').append(label)
+ rosterFields[r]=input
+ input.oninput=()=>{try{localStorage.setItem('team.names',JSON.stringify(roster()))}catch{};paint(viewTime)}
+}
+try{loadRoster(JSON.parse(localStorage.getItem('team.names')||'{}'))}catch{}
+let brush='',stroke=null,hits=[]
+function selectBrush(tool){
+ brush=tool;stroke=null
+ for(const b of $('#mapTools').querySelectorAll('button[data-tool]'))b.setAttribute('aria-pressed',b.dataset.tool===tool)
+ trail.style.cursor=tool?'crosshair':'grab'
+ $('#brushHint').textContent=tool==='Erase'?'Click a label, marker or line to erase it.':tool?'Click to place or drag to draw · '+member(role):'Drag to pan'
+}
+for(const tool of ['','Pull','Kite','Stairs','Kill','Erase']){
+ const b=document.createElement('button')
+ b.textContent=tool||'Pan';b.dataset.tool=tool
+ b.onclick=()=>{
+  if(busy)return
+  pauseRoute();endEdit();drawingMode(false)
+  if(tool&&!selected()){$('#brushHint').textContent='Draw or open a route first.';return}
+  selectBrush(tool)
+ }
+ $('#mapTools').append(b)
+}
+const undo=document.createElement('button');undo.textContent='↶ Undo'
+undo.onclick=()=>$('#undoEdit').click();$('#mapTools').append(undo)
+function relPoint(e){
+ const [dx,dy]=cursor(e),[x,y]=xy({x:0,y:0}),[u,v]=xy({x:1,y:1})
+ return {x:(360+dx-x)/(u-x),y:(270+dy-y)/(v-y)}
+}
+function eraseAt(e){
+ const [dx,dy]=cursor(e),x=360+dx,y=270+dy
+ const hit=hits.slice().reverse().find(h=>Math.abs(x-h.x)<=h.w&&Math.abs(y-h.y)<=h.h)
+ if(!hit){$('#brushHint').textContent='Click directly on the label or line.';return}
+ checkpoint(true)
+ if(hit.tag)delete hit.tag.tag
+ else selected().pins=selected().pins.filter(a=>a!==hit.pin)
+ paint(viewTime);$('#brushHint').textContent='Removed · Undo to restore'
+}
+function drawStroke(pin){
+ if(!pin.line?.length)return
+ ctx.beginPath();ctx.lineJoin='round';ctx.lineCap='round'
+ for(const a of pin.line){
+  const [x,y]=xy(a)
+  ctx.lineTo(x,y);hits.push({x,y,w:10,h:10,pin})
+ }
+ ctx.strokeStyle='#101522';ctx.lineWidth=7;ctx.stroke()
+ ctx.strokeStyle=colors[pin.role];ctx.lineWidth=4;ctx.stroke()
+}
+function brushPoint(e){
+ const p=relPoint(e),a=stroke.line.at(-1),n=Math.ceil(distance(xy(p),xy(a))/6)
+ for(let i=1;i<=n;i++)stroke.line.push({x:a.x+(p.x-a.x)*i/n,y:a.y+(p.y-a.y)*i/n})
+ paint(viewTime)
+}
+
 const sprites=new Map()
 for(const [name,color] of Object.entries(colors)){
  const b=document.createElement('button')
  b.textContent=name;b.style.setProperty('--role',color);b.className='role'
  b.setAttribute('aria-pressed',name===role)
  b.onclick=()=>{
-  role=name
+  role=name;selectBrush(brush)
   for(const el of $('#roles').querySelectorAll('.role'))el.setAttribute('aria-pressed',el===b)
  }
  $('#roles').append(b)
@@ -347,7 +411,7 @@ for(const action of ['Pull','Kite','Stairs','Clear']){
  const b=document.createElement('button');b.textContent=action
  b.onclick=()=>{
   if(busy||stream||!points.length)return
-  pauseRoute()
+  pauseRoute();checkpoint(true)
   let item=points.findLast(p=>p.t<=viewTime+.001)||points[0]
   const i=points.indexOf(item),after=points[i+1]
   if(action!=='Clear'&&after&&!after.cut&&viewTime-item.t>.08&&after.t-viewTime>.08){
@@ -355,7 +419,7 @@ for(const action of ['Pull','Kite','Stairs','Clear']){
    item={t:viewTime,x:item.x+(after.x-item.x)*r,y:item.y+(after.y-item.y)*r}
    points.splice(i+1,0,item);regroup()
   }
-  if(action==='Clear')delete item.tag
+  if(action==='Clear'){const previous=groups[active]?.items.findLast(p=>p.t<=viewTime+.001&&p.tag);if(previous)delete previous.tag;selectBrush('Erase')}
   else item.tag={role,action}
   paint(viewTime)
  }
@@ -456,14 +520,29 @@ function preparePack(group){
  pack=[]
  const m=group.items[0].anchor
  if(!m||!$('#showPack').checked)return
- const v=currentView
- for(const [name,,spots] of species){
-  for(const [x,y,z] of spots){
-   if(z!==m.z||Math.abs(x-v.x)*v.k>385||Math.abs(y-v.y)*v.k>290)continue
-   pack.push({name,x,y,dist:Math.hypot(x-v.x,y-v.y)})
+ if(!group.zoneMobs){
+  const zone=new Set(),first=group.items[0]
+  let prev
+  for(const p of group.items){
+   const pos=world(p,first)
+   const n=prev?Math.max(1,Math.ceil(distance(prev,pos)/4)):1
+   for(let i=1;i<=n;i++){
+    const x=prev?prev[0]+(pos[0]-prev[0])*i/n:pos[0],y=prev?prev[1]+(pos[1]-prev[1])*i/n:pos[1]
+    zone.add(Math.floor(x/8)+','+Math.floor(y/8))
+   }
+   prev=pos
+  }
+  const near=new Set()
+  for(const key of zone){
+   const [x,y]=key.split(',').map(Number)
+   for(let u=x-2;u<=x+2;u++)for(let v=y-2;v<=y+2;v++)near.add(u+','+v)
+  }
+  group.zoneMobs=[]
+  for(const [name,,spots] of species)for(const [x,y,z] of spots){
+   if(z===m.z&&near.has(Math.floor(x/8)+','+Math.floor(y/8)))group.zoneMobs.push({name,x,y})
   }
  }
- pack.sort((a,b)=>a.dist-b.dist);pack.length=Math.min(60,pack.length)
+ pack=group.zoneMobs
  for(const mob of pack)if(!sprites.has(mob.name)){
   const image=new Image()
   image.onload=()=>{if(!busy&&!playing&&video.paused)paint(viewTime)}
@@ -476,16 +555,16 @@ function drawPack(pos,t){
  let slot=0
  for(const mob of pack){
   const [x,y]=pos,d=Math.hypot(mob.x-x,mob.y-y)
-  const a=slot++*2.4,range=1.8+Math.floor(slot/8)*1.4
+  const a=slot++*2.4,range=1.8+(Math.floor(slot/8)%4)*1.2
   const weight=Math.max(0,Math.min(1,(12-d)/8))
   const bob=Math.sin(t*4+a)
   const u=mob.x+(x+Math.cos(a)*range-mob.x)*weight
   const w=mob.y+(y+Math.sin(a)*range-mob.y)*weight
   const px=360+(u-v.x)*v.k,py=270+(w-v.y)*v.k
+  counts.set(mob.name,(counts.get(mob.name)||0)+1)
   if(px<0||px>720||py<38||py>540)continue
   const image=sprites.get(mob.name),size=Math.max(20,Math.min(72,v.k*4.5))
   if(image?.naturalWidth)ctx.drawImage(image,px-size/2,py-size/2+bob*2,size,size)
-  counts.set(mob.name,(counts.get(mob.name)||0)+1)
  }
  const legend=JSON.stringify([...counts])
  if(legend===lastLegend)return
@@ -505,9 +584,9 @@ function drawMotion(path,current,next,t){
  let tag=null
  for(const point of path)if(point.tag){
   if(point.t<=t+.001)tag=point.tag
-  const [u,v]=xy(point),text=point.tag.role+' · '+point.tag.action
+  const [u,v]=xy(point),text=member(point.tag.role)+' · '+point.tag.action
   ctx.font='bold 16px system-ui';ctx.fillStyle='#07121bec';ctx.fillRect(u-6,v-43,ctx.measureText(text).width+14,23)
-  ctx.fillStyle=colors[point.tag.role];ctx.fillText(text,u,v-26)
+  ctx.fillStyle=colors[point.tag.role];ctx.fillText(text,u,v-26);hits.push({x:u+ctx.measureText(text).width/2,y:v-32,w:ctx.measureText(text).width/2+8,h:14,tag:point})
  }
  $('#actionNote').textContent=tag?tag.role+' · '+tag.action:''
  $('#lapFloor').textContent=pos?'Z'+first.anchor.z:'Video'
@@ -526,11 +605,12 @@ const mode=$('#editMode'),kind=$('#iconKind'),help=$('#editHelp')
 let historyEdits=[],moving=null
 for(const r of Object.keys(colors))$('#iconRole').add(new Option(r,r))
 function endEdit(){
+ selectBrush('')
  mode.value=kind.value='';moving=null
  help.textContent='Choose a section, then an edit tool. Drag to pan. Save route to keep edits.'
 }
-function checkpoint(){
- historyEdits.push({points:points.map(p=>({...p})),time:viewTime})
+function checkpoint(annotation=false){
+ historyEdits.push({annotation,points:points.map(p=>({...p})),time:viewTime})
  if(historyEdits.length>20)historyEdits.shift()
 }
 function changeTimeline(time){
@@ -540,6 +620,7 @@ function changeTimeline(time){
  regroup();controls();jump(Math.min(+seek.max,Math.max(0,time)))
 }
 function editTool(isIcon){
+ selectBrush('')
  if(isIcon)mode.value=''
  else kind.value=''
  moving=null
@@ -563,7 +644,7 @@ $('#doneEdit').onclick=()=>{endEdit();refresh()}
 $('#undoEdit').onclick=()=>{
  if(busy||stream||!historyEdits.length)return
  pauseRoute();endEdit();drawingMode(false)
- const before=historyEdits.pop();points=before.points;changeTimeline(before.time)
+ const before=historyEdits.pop();points=before.points;if(before.annotation){regroup();jump(before.time)}else changeTimeline(before.time)
 }
 $('#deleteSection').onclick=()=>{
  if(busy||stream||active<0)return
@@ -644,14 +725,15 @@ function drawPins(path){
  }
  ctx.save();ctx.font='bold 15px system-ui'
  const offsets=new Map()
- for(const p of path[0].pins||[]){
+ for(const p of [...(path[0].pins||[]),...(stroke?[stroke]:[])]){
+  drawStroke(p)
   const [x,y]=xy(p),key=x+','+y,n=offsets.get(key)||0
   offsets.set(key,n+1)
-  const title=p.icon+' · '+p.role,color=colors[p.role],w=ctx.measureText(title).width+14
+  const title=p.icon+' · '+member(p.role),color=colors[p.role],w=ctx.measureText(title).width+14
   ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill()
   const left=Math.max(2,Math.min(718-w,x-w/2)),top=y<80?y+16+n*26:y-44-n*26
   ctx.fillStyle='#08131df5';ctx.fillRect(left,top,w,24)
-  ctx.fillStyle=color;ctx.fillText(title,left+7,top+17)
+  ctx.fillStyle=color;ctx.fillText(title,left+7,top+17);hits.push({x:left+w/2,y:top+12,w:w/2,h:13,pin:p},{x,y,w:9,h:9,pin:p})
  }
  ctx.restore()
 }
@@ -1040,16 +1122,26 @@ trail.onwheel=e=>{
  camera={x:v.x+dx*(1/v.k-1/k),y:v.y+dy*(1/v.k-1/k),k};refresh()
 }
 trail.onpointerdown=e=>{
+ if(brush&&selected()&&!busy){
+  if(brush==='Erase'){eraseAt(e);return}
+  trail.setPointerCapture(e.pointerId)
+  const p=relPoint(e);stroke={...p,role,icon:brush,line:[p]};paint(viewTime);return
+ }
  const v=view();if(!v||busy)return
  trail.setPointerCapture(e.pointerId);dragMap={v,start:cursor(e)}
 }
 trail.onpointermove=e=>{
+ if(stroke){brushPoint(e);return}
  if(!dragMap)return
  const {v,start}=dragMap,[x,y]=cursor(e)
  if(Math.hypot(x-start[0],y-start[1])<4)return
  dragMap.moved=true;camera={x:v.x+(start[0]-x)/v.k,y:v.y+(start[1]-y)/v.k,k:v.k};refresh()
 }
 trail.onpointerup=e=>{
+ if(stroke){
+  brushPoint(e);checkpoint(true)
+  const first=selected();first.pins=[...(first.pins||[]),stroke];stroke=null;paint(viewTime);return
+ }
  if(picking&&placing&&dragMap&&!dragMap.moved){
   const {v}=dragMap,[dx,dy]=cursor(e)
   if(pickExact){
@@ -1071,7 +1163,7 @@ trail.onpointerup=e=>{
  }
  dragMap=null
 }
-trail.onpointercancel=()=>dragMap=null
+trail.onpointercancel=()=>{dragMap=null;stroke=null;paint(viewTime)}
 
 let db
 async function storage(action){
@@ -1101,7 +1193,7 @@ $('#storeRoute').onclick=protect(async()=>{
  const name=$('#routeName').value.trim()
  if(!name||!points.length){statusRoute.textContent='Name a traced lap first.';return}
  if([...shelf.options].some(o=>o.value===name)&&!confirm('Replace saved route “'+name+'”?'))return
- await storage(s=>s.put({name,points,box,hunt:hunt.value,area:area.value,z:level.value,scale:$('#pixelScale').value}))
+ await storage(s=>s.put({name,points,box,roster:roster(),hunt:hunt.value,area:area.value,z:level.value,scale:$('#pixelScale').value}))
  await library(name);statusRoute.textContent='Saved on this device.'
 })
 $('#removeRoute').onclick=protect(async()=>{
@@ -1129,7 +1221,7 @@ $('#restoreRoute').onclick=protect(async()=>{
  const item=await storage(s=>s.get(shelf.value))
  drawingMode(false);pauseRoute();saved=true;placing=false;camera=null;reset()
  hunt.value=item.hunt;hunt.oninput();customArea(item.area);area.value=item.area;level.value=item.z;$('#pixelScale').value=item.scale
- box=item.box;points=item.points;$('#routeName').value=item.name
+ if(item.roster)loadRoster(item.roster);box=item.box;points=item.points;$('#routeName').value=item.name
  $('#routes').classList.add('savedLap')
  $('#fileVideo').value='';$('#filmName').textContent=item.name
  seek.max=points.at(-1).t;regroup();jump(0);controls()
@@ -1382,6 +1474,7 @@ function backdrop(group){
  pen.strokeStyle='#e1f2ff88';pen.lineWidth=3;pen.stroke()
 }
 function paint(t){
+ hits=[]
  viewTime=t
  ctx.fillStyle='#09111c';ctx.fillRect(0,0,720,540)
  ctx.font='bold 20px system-ui';ctx.fillStyle='#bed1e1'

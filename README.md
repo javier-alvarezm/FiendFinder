@@ -156,3 +156,7 @@ Select the city and floor, then Pick exact start and click the first tile. The n
 Start and Finish accept seconds, mm:ss or hh:mm:ss with optional decimals. Use current marks the video playhead. Leave either bound blank to use the start or end of the file. Trace selection processes only that time range and replay times are relative to the selection. Full video clears the range for the next trace.
 
 For a saved unaligned route, choose its floor and press Search whole floor. The search uses cropped snapshots on that floor, skips sections that already have anchors, and leaves uncertain matches for manual placement. Review and save changes.
+
+### Team and map tools
+
+Team accepts names per vocation before a hunt. Map tools use the role selected above the map. Click to place Pull, Kite, Stairs or Kill, or drag to draw a line. Erase removes an icon, line or timed label under the pointer. Undo restores the last edit. Save route retains the annotations and roster locally. Simulated monster counts cover the route corridor on each floor, independent of zoom.

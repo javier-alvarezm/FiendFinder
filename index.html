@@ -207,7 +207,12 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 .livePreview .well:first-child p{order:2}
 .livePreview #scene{flex-shrink:0}
 #trimPanel input{width:96px}#trimPanel label{display:flex;align-items:center;justify-content:space-between;flex:1}#trimPanel{padding:6px;border-block:1px solid #304354}#exactNote,#trimNote{color:#9ae4db}#exactStart{border-color:#63cabb}
-#sourceSteps button{flex:1;padding:5px 2px;font-size:12px}#sourceTime{font-variant-numeric:tabular-nums;color:#ace8db}</style>
+#sourceSteps button{flex:1;padding:5px 2px;font-size:12px}#sourceTime{font-variant-numeric:tabular-nums;color:#ace8db}#roster label{display:flex;gap:10px;align-items:center;margin:6px 0}#roster input{min-width:0;flex:1}
+#partySetup,#advanced{padding:6px 0;color:#a9dcd7;cursor:pointer}
+#mapTools button[aria-pressed=true]{background:#85ead1;color:#102332}
+#mapTools{position:sticky;top:0;z-index:2;background:#131e29;padding:4px}
+#brushHint{display:block;margin-bottom:5px}
+</style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
 <main><div class="map"><canvas></canvas>
@@ -263,14 +268,14 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 </div>
 <div class="shelf">
 <div class="routeBar"><button id="exactStart">Pick exact start</button><button id="clearExact" hidden>Clear start</button><small id="exactNote"></small></div>
-<div class="routeBar"><button id="nearStart">Pick nearby tile</button><button id="goanna">Issavi West · Goanna</button><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
+<details id="advanced"><summary>Area, zoom and matching options</summary><div class="routeBar"><button id="nearStart">Pick nearby tile</button><button id="goanna">Issavi West · Goanna</button><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
 <div class="routeBar"><b>Hunting spot</b><input list="huntList" id="huntInput" placeholder="Search monster, tomb or town" aria-label="Search hunts"><datalist id="huntList"></datalist><select id="huntArea" aria-label="Spawn area"></select>
 <label>Floor <select id="huntZ"></select></label>
 <label>Zoom <select id="pixelScale"><option value="0">Auto</option><option value="0.6666666666666666">⅔ px/tile</option><option value="0.5">½ px/tile</option><option value="1">1 px/tile</option><option value="2">2 px/tile</option><option value="4">4 px/tile</option><option value="8">8 px/tile</option></select></label></div>
-<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="matchMissing">Match missing</button><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div>
+<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="matchMissing">Match missing</button><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div></details>
 </div>
 <div class="studio">
-<div class="well"><div id="editPane">
+<div class="well"><details id="partySetup"><summary>Team · player names</summary><div id="roster"></div></details><div id="editPane">
 <div class="eyebrow">SECTION EDITOR</div>
 <div id="segments"></div>
 <div class="routeBar"><button id="wholeFloor">Search whole floor</button><button id="stopFloor" hidden>Stop</button></div>
@@ -313,8 +318,8 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <small id="lapStatus"></small></div>
 <div class="motionBar" id="roles"><small>Assign to</small></div>
 <div class="motionBar"><button id="floorPrev" title="Previous floor section">↑</button><b id="lapFloor">Floor</b><button id="floorNext" title="Next floor section">↓</button><button id="lessMap">−</button><button id="moreMap">+</button><small id="actionNote"></small></div>
-<canvas id="trail" width="1440" height="1080"></canvas>
-<div id="packLegend"></div><small>Simulated pulls from nearby spawn data · up to 60 visible spawns. Positions and counts are estimates.</small>
+<div class="motionBar" id="mapTools"></div><small id="brushHint">Choose a role and draw on the map.</small><canvas id="trail" width="1440" height="1080"></canvas>
+<div id="packLegend"></div><small>Simulated pulls from nearby spawn data · zone totals stay fixed when zooming. Positions and counts are estimates.</small>
 <div class="routeBar"><button disabled id="saveTrail">Save PNG</button><button disabled id="saveMovie">Save WebM</button><button disabled id="splitTrail">Split here</button></div>
 <small>Drag the timeline to follow the dot. Gold marks a pause, and a gap means uncertain movement. Split at stairs or teleports to separate sections.</small>
 
