@@ -44,17 +44,17 @@ try {
         }
         $test = Start-Process -FilePath $exe -ArgumentList '--self-test' -WorkingDirectory $stage -WindowStyle Hidden -PassThru
         if (!$test.WaitForExit(30000) -or $test.ExitCode -ne 0) { throw "Self-test failed for $variant" }
-        $name = if ($sc -eq 'true') {'FiendFinder-Portable.exe'} else {'FiendFinder.exe'}
+        $name = if ($sc -eq 'true') {'FiendFinder-Live-Portable.exe'} else {'FiendFinder-Live.exe'}
         Copy-Item -LiteralPath $exe -Destination (Join-Path $stage $name) -Force
     }
-    Copy-Item desktop/FiendFinder.html $stage -Force
-    git archive --format=zip --output=build/FiendFinder-source.zip HEAD
+    Copy-Item desktop/FiendFinder.html (Join-Path $stage 'FiendFinder-Live.html') -Force
+    git archive --format=zip --output=build/FiendFinder-Live-source.zip HEAD
     if ($LASTEXITCODE) { throw 'Git archive failed.' }
-    "$label ($revision)" | Set-Content (Join-Path $stage 'VERSION.txt')
-    $files = 'FiendFinder.exe','FiendFinder-Portable.exe','FiendFinder.html','FiendFinder-source.zip','VERSION.txt'
-    $files | ForEach-Object { "$((Get-FileHash (Join-Path $stage $_)).Hash.ToLowerInvariant())  $_" } | Set-Content (Join-Path $stage 'SHA256SUMS.txt')
+    "$label ($revision)" | Set-Content (Join-Path $stage 'VERSION-Live.txt')
+    $files = 'FiendFinder-Live.exe','FiendFinder-Live-Portable.exe','FiendFinder-Live.html','FiendFinder-Live-source.zip','VERSION-Live.txt'
+    $files | ForEach-Object { "$((Get-FileHash (Join-Path $stage $_)).Hash.ToLowerInvariant())  $_" } | Set-Content (Join-Path $stage 'SHA256SUMS-Live.txt')
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
-    foreach ($file in $files + 'SHA256SUMS.txt') {
+    foreach ($file in $files + 'SHA256SUMS-Live.txt') {
         Copy-Item -LiteralPath (Join-Path $stage $file) -Destination (Join-Path $Destination $file) -Force
     }
     Write-Output "$label ($revision) -> $Destination"

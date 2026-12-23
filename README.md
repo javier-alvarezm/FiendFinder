@@ -160,3 +160,9 @@ For a saved unaligned route, choose its floor and press Search whole floor. The 
 ### Team and map tools
 
 Team accepts names per vocation before a hunt. Map tools use the role selected above the map. Click to place Pull, Kite, Stairs or Kill, or drag to draw a line. Erase removes an icon, line or timed label under the pointer. Undo restores the last edit. Save route retains the annotations and roster locally. Simulated monster counts cover the route corridor on each floor, independent of zoom.
+
+### Live preview branch
+
+This edition uses a separate FiendFinderLive WebView2 profile and produces FiendFinder-Live executables. In Hunting Routes, open Team, enter names and choose your own vocation. Connect OBS for the primary source. With your teammates' permission, use Add Discord POV for up to four separate pop-out windows. Select a different vocation and mark the minimap for each, then start the main trace. No audio is requested. Disconnecting the main feed or leaving the page releases team streams.
+
+Saved points include estimated teammate coordinates when matched. Teammate images are processed in memory only. Player names are supplied manually. Matching requires a visible centered minimap near the leader's location and may fail for compressed, covered, differently scaled or delayed views. A gap indicates a missing position. Only teammates on the displayed floor appear. This preview has not been tested with a real team. Check the game rules before using live features.

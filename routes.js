@@ -185,6 +185,7 @@ function releaseCamera(){
  if(host)host.postMessage('obs-release')
 }
 function disconnect(message){
+ stopTeam()
  const running=liveRun
  if(running){clearTimeout(running.timer);liveRun=null;busy=false}
  if(stream){
@@ -316,6 +317,7 @@ async function liveSample(run){
     if(liveRun!==run)return
     p.anchor=match
    }
+   sampleTeam(p,run)
    if(p.cut)regroup()
    else{groups.at(-1).items.push(p);if(points.length%10===0)groups.at(-1).zoneMobs=null;if(!lapEnd&&points.length%3===0)detectLap()}
    refresh();$('#clockFilm').textContent=time(t)
@@ -347,6 +349,144 @@ for(const r of Object.keys(colors).slice(1)){
  input.oninput=()=>{try{localStorage.setItem('team.names',JSON.stringify(roster()))}catch{};paint(viewTime)}
 }
 try{loadRoster(JSON.parse(localStorage.getItem('team.names')||'{}'))}catch{}
+const feeds=new Map(),teamStatus=$('#teamStatus'),mainRole=$('#mainRole')
+let pendingFeed=false,aligning=false
+for(const r of Object.keys(rosterFields))mainRole.add(new Option(r,r))
+function teamControls(){
+ const main=mainRole.value
+ mainRole.disabled=!!liveRun||!!feeds.size||pendingFeed
+ $('#addPOV').disabled=pendingFeed||feeds.size>=4||busy&&!liveRun
+ for(const option of $('#teamRole').options)option.disabled=option.value===main||feeds.has(option.value)
+ if($('#teamRole').selectedOptions[0]?.disabled)$('#teamRole').value=[...$('#teamRole').options].find(o=>!o.disabled)?.value||''
+ $('#stopTeam').disabled=!feeds.size
+}
+mainRole.onchange=teamControls
+function closeFeed(slot){
+ slot.closed=true
+ for(const track of slot.feed.getTracks())track.stop()
+ slot.video.srcObject=null;slot.row.remove()
+ feeds.delete(slot.role);teamControls()
+}
+function stopTeam(){
+ for(const slot of [...feeds.values()])closeFeed(slot)
+ teamStatus.textContent='Teammate sharing stopped.'
+}
+$('#stopTeam').onclick=stopTeam
+$('#routeBack').addEventListener('click',stopTeam)
+window.addEventListener('pagehide',stopTeam)
+function setupCrop(slot){
+ const {surface,video:v,rect,status}=slot
+ let start
+ function relative(e){
+  const b=surface.getBoundingClientRect()
+  return [Math.min(1,Math.max(0,(e.clientX-b.left)/b.width)),Math.min(1,Math.max(0,(e.clientY-b.top)/b.height))]
+ }
+ surface.onpointerdown=e=>{
+  if(e.button!==0)return
+  start=relative(e);surface.setPointerCapture(e.pointerId)
+ }
+ surface.onpointermove=e=>{
+  if(!start)return
+  const [x,y]=relative(e),[a,b]=start
+  Object.assign(rect.style,{left:100*Math.min(x,a)+'%',top:100*Math.min(y,b)+'%',width:100*Math.abs(x-a)+'%',height:100*Math.abs(y-b)+'%'})
+ }
+ surface.onpointercancel=()=>{start=null;slot.box=null;slot.pos=null;rect.style.width='0';status.textContent='Draw a new crop.'}
+ surface.onpointerup=e=>{
+  if(!start)return
+  surface.onpointermove(e)
+  const [x,y]=relative(e),[a,b]=start,w=v.videoWidth,h=v.videoHeight
+  start=null;slot.pos=null;slot.last=null;slot.retry=0
+  slot.box=[Math.min(a,x)*w,Math.min(b,y)*h,Math.abs(a-x)*w,Math.abs(b-y)*h]
+  if(Math.min(slot.box[2],slot.box[3])<36){slot.box=null;status.textContent='Select at least 36 × 36 pixels.';return}
+  status.textContent='Ready · tracking starts with the main OBS trace.'
+ }
+ v.onresize=()=>{
+  surface.style.aspectRatio=v.videoWidth+'/'+v.videoHeight
+  if(slot.box)surface.onpointercancel()
+ }
+}
+$('#addPOV').onclick=async()=>{
+ const r=$('#teamRole').value
+ if(!r||feeds.has(r)||r===mainRole.value||pendingFeed)return
+ pendingFeed=true;teamControls()
+ let feed,slot
+ try{
+  if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Window sharing unavailable.')
+  feed=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'window'},audio:false,monitorTypeSurfaces:'exclude'})
+  const track=feed.getVideoTracks()[0]
+  if(track.getSettings().displaySurface!=='window'||/tibia|fiend.?finder/i.test(track.label)&&!/discord/i.test(track.label))throw Error('Choose only the teammate’s Discord pop-out window.')
+  if(!confirm('Confirm this is the Discord pop-out for '+member(r)+' ('+r+') and you have permission to use the shared view.'))throw Error('Selection cancelled.')
+  if($('#routes').hidden)throw Error('Selection cancelled.')
+  const row=document.createElement('div')
+  row.className='teamFeed'
+  row.innerHTML='<div class="routeBar"><b></b><button>Disconnect</button></div><div class="teamVideo"><video muted playsinline></video><span></span></div><small>Drag around the minimap only.</small>'
+  $('#feeds').append(row)
+  slot={row,feed,role:r,video:row.querySelector('video'),status:row.querySelector('small'),surface:row.querySelector('.teamVideo'),rect:row.querySelector('span'),retry:0}
+  row.querySelector('b').textContent=member(r)+' · '+r
+  row.querySelector('b').style.color=colors[r]
+  row.querySelector('button').onclick=()=>closeFeed(slot)
+  track.onended=()=>{if(!slot.closed)closeFeed(slot)}
+  feeds.set(r,slot);setupCrop(slot);slot.video.srcObject=feed;await slot.video.play()
+  teamStatus.textContent='Choose each minimap, then start the main OBS trace.'
+ }catch(e){
+  if(slot)closeFeed(slot)
+  else if(feed)feed.getTracks().forEach(t=>t.stop())
+  teamStatus.textContent=e.name==='Error'?e.message:'Sharing cancelled or unavailable.'
+ }finally{pendingFeed=false;teamControls()}
+}
+async function alignFeed(slot,image,source,origin,z,run){
+ aligning=true;slot.status.textContent='Matching…'
+ try{
+  const match=await locate(image,origin,z,source,true)
+  if(slot.closed||source!==slot.box||run!==liveRun)return
+  slot.pos=match;slot.last=match?image.data:null
+  slot.status.textContent=match?'Estimated · Z'+match.z:'Unaligned · check crop or area'
+ }catch{slot.status.textContent='Match unavailable.'}
+ finally{slot.retry=performance.now()+5000;aligning=false}
+}
+function sampleTeam(p,run){
+ p.leader=mainRole.value
+ if(!feeds.size)return
+ const first=p.cut?p:selected()
+ const origin=first?.anchor?world(p,first):centerSpot()
+ for(const slot of feeds.values()){
+  if(!slot.box||slot.video.readyState<2||!origin)continue
+  reader.drawImage(slot.video,...slot.box,0,0,96,96)
+  const frame=reader.getImageData(0,0,96,96)
+  if(slot.last&&slot.pos){
+   const shift=mapShift(slot.last,frame.data)
+   if(shift){
+    const m=slot.pos
+    m.x+=shift.x*m.sx;m.y+=shift.y*m.sy
+    slot.last=frame.data
+    ;(p.team??=[]).push({role:slot.role,x:m.x,y:m.y,z:m.z})
+    slot.status.textContent='Estimated · Z'+m.z+' · '+time(p.t)
+    continue
+   }
+   slot.pos=null;slot.last=null;slot.status.textContent='Lost alignment · retrying'
+  }
+  if(!aligning&&performance.now()>slot.retry)alignFeed(slot,frame,slot.box,origin,first?.anchor?.z??+level.value,run)
+ }
+}
+function drawTeam(first,current,next,mix,x,y){
+ if(!current.leader)return
+ ctx.save();ctx.font='bold 14px system-ui'
+ function badge(r,u,v){
+  const name=member(r),w=ctx.measureText(name).width+10
+  ctx.fillStyle='#08121fe8';ctx.fillRect(u-w/2,v-39,w,20);ctx.fillStyle=colors[r];ctx.fillText(name,u-w/2+5,v-24)
+ }
+ badge(current.leader,x,y)
+ for(const p of current.team||[]){
+  if(p.z!==first.anchor?.z)continue
+  const b=next.team?.find(a=>a.role===p.role&&a.z===p.z)||p,v=currentView
+  const u=360+(p.x+(b.x-p.x)*mix-v.x)*v.k,w=270+(p.y+(b.y-p.y)*mix-v.y)*v.k
+  ctx.beginPath();ctx.arc(u,w,10,0,Math.PI*2);ctx.fillStyle=colors[p.role];ctx.fill();ctx.strokeStyle='#111725';ctx.lineWidth=3;ctx.stroke()
+  badge(p.role,u,w)
+ }
+ ctx.restore()
+}
+teamControls()
+
 let brush='',stroke=null,hits=[]
 function selectBrush(tool){
  brush=tool;stroke=null
@@ -591,11 +731,12 @@ function drawMotion(path,current,next,t){
  $('#actionNote').textContent=tag?tag.role+' · '+tag.action:''
  $('#lapFloor').textContent=pos?'Z'+first.anchor.z:'Video'
  ctx.save();ctx.translate(x,y)
- const color=colors[tag?.role||'Party']
+ const color=colors[tag?.role||current.leader||'Party']
  ctx.beginPath();ctx.arc(0,0,19+Math.sin(t*5)*3,0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke()
  ctx.beginPath();ctx.arc(0,0,14,0,Math.PI*2);ctx.fillStyle='#07202c';ctx.fill()
  ctx.rotate(Math.atan2(b[1]-a[1],b[0]-a[0]))
  ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-8,9);ctx.lineTo(-4,0);ctx.lineTo(-8,-9);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.restore()
+ drawTeam(first,current,next,mix,x,y)
  return p
 }
 
@@ -839,10 +980,10 @@ function preview(){
  return true
 }
 // Compare terrain at two resolutions. OBS downscaling blends several tiles into one pixel.
-async function locate(frame,origin,z){
+async function locate(frame,origin,z,source=box,auto=false){
  if(!origin||!frame)return null
  const src=frame.data,ranked=[]
- const scales=+$('#pixelScale').value?[+$('#pixelScale').value]:[2/3,4/3,1,2,4,8,.5]
+ const scales=!auto&&+$('#pixelScale').value?[+$('#pixelScale').value]:[2/3,4/3,1,2,4,8,.5]
  const mid=424,size=848
  const cv=document.createElement('canvas');cv.width=cv.height=size
  const g=cv.getContext('2d',{willReadFrequently:true})
@@ -865,7 +1006,7 @@ async function locate(frame,origin,z){
   blur.drawImage(cv,0,0,size/2,size/2);g.drawImage(small,0,0,size,size)
   const smooth=g.getImageData(0,0,size,size).data
   for(const scale of scales){
-   const sx=box[2]/96/scale,sy=box[3]/96/scale
+   const sx=source[2]/96/scale,sy=source[3]/96/scale
    if(Math.max(sx,sy)>3||Math.min(sx,sy)<.12)continue
    const pixels=sx>=.85?smooth:raw
    function pattern(list){
@@ -1073,6 +1214,9 @@ function worldLayer(group){
   const [x,y]=world(p,first)
   l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)
  }
+ for(const p of group.items)for(const mate of p.team||[])if(mate.z===m.z){
+  l=Math.min(l,mate.x);r=Math.max(r,mate.x);t=Math.min(t,mate.y);b=Math.max(b,mate.y)
+ }
  const v=currentView=camera||{x:(l+r)/2,y:(t+b)/2,k:Math.min(10,640/(r-l+48),460/(b-t+48))}
  fitView(v.x,v.y,m.z,v.k)
  xy=p=>{const [x,y]=world(p,first);return [360+(x-v.x)*v.k,270+(y-v.y)*v.k]}
@@ -1230,6 +1374,7 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ teamControls()
  syncSource()
  showExact()
  $('#clearExact').disabled=$('#exactStart').disabled=busy
