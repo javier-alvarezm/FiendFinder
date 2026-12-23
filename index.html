@@ -206,6 +206,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 .livePreview .well:first-child details{order:4}
 .livePreview .well:first-child p{order:2}
 .livePreview #scene{flex-shrink:0}
+#trimPanel input{width:96px}#trimPanel label{display:flex;align-items:center;justify-content:space-between;flex:1}#trimPanel{padding:6px;border-block:1px solid #304354}#exactNote,#trimNote{color:#9ae4db}#exactStart{border-color:#63cabb}
 </style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
@@ -261,6 +262,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <input id="routeName" placeholder="Name this lap" maxlength="72" aria-label="Route name"><button id="storeRoute">Save route</button><small id="storageNote" role="status"></small>
 </div>
 <div class="shelf">
+<div class="routeBar"><button id="exactStart">Pick exact start</button><button id="clearExact" hidden>Clear start</button><small id="exactNote"></small></div>
 <div class="routeBar"><button id="nearStart">Pick nearby tile</button><button id="goanna">Issavi West · Goanna</button><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
 <div class="routeBar"><b>Hunting spot</b><input list="huntList" id="huntInput" placeholder="Search monster, tomb or town" aria-label="Search hunts"><datalist id="huntList"></datalist><select id="huntArea" aria-label="Spawn area"></select>
 <label>Floor <select id="huntZ"></select></label>
@@ -271,6 +273,8 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div class="well"><div id="editPane">
 <div class="eyebrow">SECTION EDITOR</div>
 <div id="segments"></div>
+<div class="routeBar"><button id="wholeFloor">Search whole floor</button><button id="stopFloor" hidden>Stop</button></div>
+<small id="floorResult" role="status">Retry unaligned sections on the selected floor only.</small>
 <div class="routeBar"><select id="editMode" aria-label="Edit route"><option value="">Pan map</option><option value="extend">Extend section</option><option value="insert">Insert turn</option><option value="move">Move waypoint</option><option value="remove">Remove waypoint</option><option value="floor">Add next floor</option></select><button id="undoEdit">Undo edit</button></div>
 <div class="routeBar"><button id="deleteSection">Delete section</button><button id="doneEdit">Done</button></div>
 <div class="eyebrow">MAP ICONS</div>
@@ -283,6 +287,11 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <small id="obsStatus" role="status">For projector mode choose Windowed Projector (Preview) in OBS first.</small>
 
 <div id="checkPanel" hidden><canvas id="cropSample" width="144" height="144"></canvas><div><button id="checkPosition">Check position</button><small id="positionNote" role="status"></small></div></div>
+<div id="trimPanel" hidden>
+<div class="routeBar"><label>Start <input id="clipFrom" placeholder="0:00"></label><button id="markFrom">Use current</button></div>
+<div class="routeBar"><label>Finish <input id="clipTo" placeholder="End"></label><button id="markTo">Use current</button></div>
+<div class="routeBar"><button id="entireVideo">Full video</button><small id="trimNote"></small></div>
+</div>
 <div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
 
 <p>Pause on a clear frame. Drag a box around just the moving minimap, centered on your character. Keep the zoom fixed and leave out borders and buttons.</p>

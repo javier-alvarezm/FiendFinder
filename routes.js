@@ -32,6 +32,50 @@ const reader=sample.getContext('2d',{willReadFrequently:true})
 let url,box,origin,busy=false,abort=false,groups=[],active=-1,points=[],movieTime=null
 const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const ready=()=>video.readyState>=1&&(!!stream||Number.isFinite(video.duration)&&video.duration>0)
+let exact=null,pickExact=false,clipStart=0,clipEnd=0
+function showExact(){
+ $('#exactStart').textContent=pickExact?'Cancel pick':'Pick exact start'
+ $('#clearExact').hidden=!exact
+ $('#exactNote').textContent=exact?'Next trace starts at '+exact.join(', ')+' · '+(+$('#pixelScale').value||'⅔ (720p assumption)')+' px/tile':'Optional · lock the first tile of an OBS or video trace.'
+}
+function clearExact(){exact=null;pickExact=false;showExact()}
+$('#clearExact').onclick=()=>{clearExact();refresh()}
+$('#exactStart').onclick=()=>{
+ if(busy)return
+ const on=!pickExact
+ resetCheck();pauseRoute();endEdit();drawingMode(false)
+ if(!centerSpot()){hunt.value='Thais';hunt.oninput()}
+ if(points.length)camera=null
+ picking=placing=pickExact=on
+ $('#nearStart').textContent='Pick nearby tile'
+ if(!on)camera=null
+ showExact();refresh()
+}
+function stampTime(t){
+ const ms=Math.round(t*1000)
+ return time(ms/1000)+(ms%1000?'.'+String(ms%1000).padStart(3,'0'):'')
+}
+function parseTime(value,fallback){
+ if(!value.trim())return fallback
+ if(!/^\d+(?::\d{1,2}){0,2}(?:\.\d+)?$/.test(value.trim()))return NaN
+ const fields=value.trim().split(':').map(Number)
+ if(fields.slice(1).some(n=>n>=60))return NaN
+ return fields.reduce((t,n)=>60*t+n,0)
+}
+function interval(){
+ const a=parseTime($('#clipFrom').value,0),b=parseTime($('#clipTo').value,video.duration)
+ return a>=0&&b<=video.duration+.001&&b-a>=.8?[a,Math.min(b,video.duration)]:null
+}
+for(const [id,field] of [['markFrom','clipFrom'],['markTo','clipTo']]){
+ $('#'+id).onclick=()=>{$('#'+field).value=stampTime(video.currentTime);controls()}
+ $('#'+field).oninput=()=>controls()
+}
+$('#entireVideo').onclick=()=>{
+ $('#clipFrom').value=$('#clipTo').value=''
+ controls()
+}
+function videoTime(){return Math.max(0,video.currentTime-clipStart)}
+
 let checkId=0,lastCheck=null,checking=false
 function resetCheck(){
  checkId++;lastCheck=null;checking=false
@@ -101,6 +145,10 @@ function capturePoint(state,t){
  const image=reader.getImageData(0,0,96,96),shift=state.last&&mapShift(state.last,image.data)
  const prev=points.at(-1)
  const p={t,x:shift?prev.x+shift.x:0,y:shift?prev.y+shift.y:0,cut:!shift}
+ if(!prev&&exact){
+  const scale=+$('#pixelScale').value||2/3
+  p.anchor={x:exact[0],y:exact[1],z:exact[2],manual:true,sx:box[2]/96/scale,sy:box[3]/96/scale}
+ }
  if(shift&&shift.x===0&&shift.y===0){
   p.since=prev.since??prev.t
   p.pause=t-p.since>=2&&prev.t-p.since<2
@@ -242,7 +290,7 @@ async function liveSample(run){
    const t=points.length?(performance.now()-run.start)/1000:0
    if(!points.length)run.start=performance.now()
    const p=capturePoint(run,t)
-   if(p.cut&&centerSpot()&&p.image){
+   if(p.cut&&!p.anchor&&centerSpot()&&p.image){
     const match=await locate(p.image,centerSpot(),+level.value)
     if(liveRun!==run)return
     p.anchor=match
@@ -322,7 +370,10 @@ function restartLap(t){
 }
 function videoTick(){
  if(saved||video.paused||busy)return
- if(!restartLap(video.currentTime))paint(video.currentTime)
+ if(clipEnd&&video.currentTime>=clipEnd){
+  if($('#repeatLap').checked)jump(0)
+  else{video.pause();paint(clipEnd-clipStart);return}
+ }else if(!restartLap(videoTime()))paint(videoTime())
  videoFrame=requestAnimationFrame(videoTick)
 }
 $('#stopLap').onclick=()=>{if(!busy&&points.length){pauseRoute();jump(0)}}
@@ -621,6 +672,7 @@ $('#goanna').onclick=()=>{
  if(!saved&&ready()&&video.videoWidth===1280&&video.videoHeight===720&&!points.length)$('#obsLayout').click()
 }
 $('#nearStart').onclick=()=>{
+ pickExact=false;showExact()
  resetCheck()
  if(busy)return
  pauseRoute();endEdit();drawingMode(false)
@@ -631,6 +683,7 @@ $('#nearStart').onclick=()=>{
 }
 function centerSpot(){return area.value?area.value.replace(/^pin:/,'').split(',').map(Number):null}
 function chooseSpot(){
+ clearExact()
  resetCheck()
  picking=false;$('#nearStart').textContent='Pick nearby tile'
  if(placing){placing=false;refresh()}
@@ -659,8 +712,8 @@ hunt.oninput=()=>{
  chooseSpot()
 }
 area.onchange=chooseSpot
-$('#pixelScale').onchange=()=>{resetCheck();controls();refresh()}
-level.onchange=()=>{resetCheck();controls();if(!points.length)paint(0);else if(mode.value==='floor'||placing)refresh()}
+$('#pixelScale').onchange=()=>{showExact();resetCheck();controls();refresh()}
+level.onchange=()=>{if(exact&&!pickExact)clearExact();resetCheck();controls();if(!points.length)paint(0);else if(mode.value==='floor'||placing)refresh()}
 function fitView(x,y,z,k){
  const im=mapImage(z)
  pen.fillStyle='#09111c';pen.fillRect(0,0,720,540)
@@ -673,8 +726,9 @@ function preview(){
  if(!p)return false
  const v=camera||{x:p[0],y:p[1],k:2}
  fitView(v.x,v.y,lastCheck?.z??+level.value,v.k)
- if(lastCheck){
-  const x=360+(lastCheck.x-v.x)*v.k,y=270+(lastCheck.y-v.y)*v.k
+ const dot=exact&&!picking?{x:exact[0],y:exact[1]}:lastCheck
+ if(dot){
+  const x=360+(dot.x-v.x)*v.k,y=270+(dot.y-v.y)*v.k
   ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fillStyle='#6effe3';ctx.fill();ctx.strokeStyle='#071521';ctx.lineWidth=4;ctx.stroke()
  }
  $('#routeStats').textContent=lastCheck?'Snapshot · Z'+lastCheck.z:'Area preview · Z'+level.value
@@ -749,6 +803,112 @@ async function locate(frame,origin,z){
  const other=ranked.find(p=>p.z!==best.z||Math.hypot(best.x-p.x,best.y-p.y)>6)
  if(other&&other.e<best.e*1.06+2)return null
  return best
+}
+
+// Recover an unaligned saved section without requiring a nearby town.
+// Use several snapshots so empty underground areas cannot win on black pixels alone.
+async function searchFloor(group,z){
+ const first=group.items[0],images=group.items.filter(p=>p.image)
+ if(!images.length)return null
+ const frames=[...new Set([images[0],images[1],images[Math.floor(images.length/2)],images.at(-1)])]
+ const im=mapImage(z);await im.decode()
+ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
+ const g=canvas.getContext('2d',{willReadFrequently:true})
+ g.drawImage(im,0,0)
+ const raw=g.getImageData(0,0,W,H).data
+ const half=document.createElement('canvas');half.width=W/2;half.height=H/2
+ half.getContext('2d').drawImage(im,0,0,W/2,H/2)
+ g.drawImage(half,0,0,W,H)
+ const blurred=g.getImageData(0,0,W,H).data
+ const fixed=+$('#pixelScale').value
+ const scales=fixed?[fixed]:[2/3,1,4/3,2,.5,4,8,1.5,.75,3]
+ const results=[]
+ for(const [index,scale] of scales.entries()){
+  if(abort)return null
+  $('#traceProgress').value=index/scales.length
+  const sx=box[2]/96/scale,sy=box[3]/96/scale
+  if(Math.min(sx,sy)<.12||Math.max(sx,sy)>3)continue
+  const pixels=sx>=.85?blurred:raw
+  const pattern=[],bright=[]
+  // Ignore borders, static controls and the crosshair in oversized OBS selections.
+  const rx=Math.min(38,Math.max(19,Math.floor(2950/box[2])))
+  const ry=Math.min(38,Math.max(19,Math.floor(2950/box[3])))
+  for(const p of frames){
+   const data=p.image.data
+   for(let y=48-ry;y<48+ry;y+=3)for(let x=48-rx;x<48+rx;x+=3){
+    if(Math.abs(x-48)<6&&Math.abs(y-48)<6)continue
+    const i=4*(y*96+x),dx=Math.floor((x-47.5+p.x-first.x)*sx),dy=Math.floor((y-47.5+p.y-first.y)*sy)
+    const a=[4*(dy*W+dx),data[i],data[i+1],data[i+2],dx,dy]
+    pattern.push(a)
+    if(a[1]+a[2]+a[3]>105)bright.push(a)
+   }
+  }
+  if(bright.length<24||bright.length===pattern.length&&bright.every(a=>Math.abs(a[1]-bright[0][1])+Math.abs(a[2]-bright[0][2])+Math.abs(a[3]-bright[0][3])<45))continue
+  function pick(a,n){return Array.from({length:n},(_,i)=>a[Math.floor((i+.5)*a.length/n)])}
+  const sparse=[...pick(bright,14),...pick(pattern,12)]
+  const dense=[...pick(bright,140),...pick(pattern,210)]
+  function score(x,y,list,cut){
+   const start=4*(y*W+x),limit=cut*list.length
+   let sum=0
+   for(let j=0;j<list.length;j++){
+    const a=list[j],i=start+a[0]
+    if(x+a[4]<0||x+a[4]>=W||y+a[5]<0||y+a[5]>=H)sum+=180
+    else sum+=Math.min(180,Math.abs(pixels[i]-a[1])+Math.abs(pixels[i+1]-a[2])+Math.abs(pixels[i+2]-a[3]))
+    if(sum>=limit)return 180
+   }
+   return sum/list.length
+  }
+  const best=[]
+  let limit=94
+  for(let y=0;y<H;y+=3){
+   if(y%480===0){await new Promise(r=>setTimeout(r,0));if(abort)return null}
+   for(let x=0;x<W;x+=3){
+    const e=score(x,y,sparse,limit)
+    if(e>=limit)continue
+    best.push({x,y,e})
+    if(best.length>=180){best.sort((a,b)=>a.e-b.e);best.length=90;limit=best[89].e}
+   }
+  }
+  for(const candidate of best.sort((a,b)=>a.e-b.e).slice(0,90)){
+   let e=70,pos
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const x=candidate.x+dx,y=candidate.y+dy
+    if(x<0||x>=W||y<0||y>=H)continue
+    const v=score(x,y,dense,e)
+    if(v<e){e=v;pos={x:X+x,y:Y+y,z,sx,sy,e,scale}}
+   }
+   if(pos)results.push(pos)
+  }
+ }
+ results.sort((a,b)=>a.e-b.e)
+ const best=results[0]
+ if(!best||best.e>62)return null
+ const second=results.find(p=>Math.hypot(best.x-p.x,best.y-p.y)>6)
+ if(second&&second.e<best.e*1.12+3)return null
+ return best
+}
+let floorSearching=false
+$('#wholeFloor').onclick=async()=>{
+ if(busy||stream||!groups.length)return
+ pauseRoute();endEdit();drawingMode(false);placing=picking=false
+ const floor=+level.value,missing=groups.filter(group=>!group.items[0].anchor)
+ const report=$('#floorResult')
+ if(!missing.length){report.textContent='All sections are placed.';return}
+ busy=true;floorSearching=true;abort=false;controls();checkpoint()
+ let count=0
+ try{
+  for(const [i,group] of missing.entries()){
+   report.textContent='Searching Z'+floor+' · '+(i+1)+' / '+missing.length
+   const match=await searchFloor(group,floor)
+   if(abort)break
+   if(match){group.items[0].anchor=match;count++}
+  }
+  report.textContent=(abort?'Stopped · ':'')+count+' / '+missing.length+' placed on Z'+floor+'. '+(count?'Review and save the route.':'Use Set start to place the first tile manually.')
+  logEvent('Whole-floor search · '+count+' of '+missing.length+' sections matched')
+ }catch{report.textContent='Could not load the selected map.'}
+ finally{
+  busy=false;floorSearching=false;abort=false;camera=null;regroup();controls();refresh()
+ }
 }
 
 async function matchGroup(group){
@@ -840,7 +1000,7 @@ $('#placeRoute').onclick=()=>{
  endEdit()
  if(placing){placing=false;camera=null;refresh();return}
  if(!selected()||!centerSpot()||busy||drawing)return
- if(!+$('#pixelScale').value){hint.textContent='Choose minimap pixels per tile before placing the start.';return}
+ if(!+$('#pixelScale').value){$('#pixelScale').value=String(2/3);$('#floorResult').textContent='Using ⅔ px/tile for 720p OBS. Adjust Zoom if needed.'}
  pauseRoute();placing=!placing;camera=null
  hint.textContent=placing?'Click the first tile of this section. Scroll to zoom and drag to pan.':'Placement cancelled.'
  refresh()
@@ -870,6 +1030,12 @@ trail.onpointermove=e=>{
 trail.onpointerup=e=>{
  if(picking&&placing&&dragMap&&!dragMap.moved){
   const {v}=dragMap,[dx,dy]=cursor(e)
+  if(pickExact){
+   exact=[Math.round(v.x+dx/v.k),Math.round(v.y+dy/v.k),+level.value]
+   customArea('pin:'+exact.join(','))
+   placing=picking=pickExact=false;dragMap=null
+   camera={x:exact[0],y:exact[1],k:v.k};showExact();refresh();return
+  }
   customArea('pin:'+ [Math.round(v.x+dx/v.k),Math.round(v.y+dy/v.k),+level.value].join(','))
   dragMap=null;picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
   chooseSpot();refresh();$('#spotNote').textContent='Search near '+centerSpot().join(', ');return
@@ -879,7 +1045,7 @@ trail.onpointerup=e=>{
  if(placing&&dragMap&&!dragMap.moved&&+$("#pixelScale").value){
   const {v}=dragMap,[x,y]=cursor(e),s=+$('#pixelScale').value
   groups.findLast(g=>g.start<=viewTime+.001).items[0].anchor={x:Math.round(v.x+x/v.k),y:Math.round(v.y+y/v.k),z:+level.value,sx:box[2]/96/s,sy:box[3]/96/s,manual:true}
-  placing=false;camera=null;detectLap();refresh()
+  placing=false;camera=null;regroup();refresh()
  }
  dragMap=null
 }
@@ -925,7 +1091,7 @@ let lapFrame=0
 function pauseRoute(){cancelAnimationFrame(lapFrame);if(!stream)video.pause();playing=false;$('#playFilm').textContent='Play'}
 function jump(t){
  if(saved){clock=t;seek.value=t;$('#clockFilm').textContent=time(t);stamp=performance.now()}
- else video.currentTime=t
+ else video.currentTime=clipStart+t
  paint(t)
 }
 function tick(now){
@@ -949,6 +1115,16 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ showExact()
+ $('#clearExact').disabled=$('#exactStart').disabled=busy
+ $('#trimPanel').hidden=saved||!!stream||!ready()
+ for(const el of $('#trimPanel').querySelectorAll('button,input'))el.disabled=busy
+ const range=interval()
+ $('#trimNote').textContent=range?'Duration '+stampTime(range[1]-range[0])+' · mm:ss':'Use mm:ss or seconds. Select at least 0.8 s within the video.'
+ $('#wholeFloor').textContent='Search whole floor · Z'+level.value
+ $('#wholeFloor').disabled=busy||!!stream||!groups.length
+ $('#stopFloor').hidden=!floorSearching
+ $('#stopFloor').onclick=()=>{abort=true}
  $('#routes').classList.toggle('livePreview',!!stream)
  $('#checkPanel').hidden=saved||!box||!ready()||busy||!!points.length
  $('#checkPosition').disabled=checking
@@ -962,7 +1138,7 @@ function controls(){
  $('#obs').textContent=stream?'Disconnect OBS':connecting?'Connecting…':'Connect OBS'
  $('#obs').disabled=connecting||busy&&!stream
  $('#clearBox').disabled=busy||saved||!box
- $('#trace').textContent=stream?'Start live trace':'Trace full video'
+ $('#trace').textContent=stream?'Start live trace':$('#clipFrom').value||$('#clipTo').value?'Trace selection':'Trace full video'
  $('#stopTrace').textContent=liveRun?'Finish lap':'Stop'
  for(const id of ['restoreRoute','drawLap'])$('#'+id).disabled=busy||connecting||!!stream
  for(const id of ['huntInput','huntArea','huntZ','pixelScale','rematch','placeRoute','mapFit','storeRoute'])$('#'+id).disabled=busy
@@ -970,13 +1146,15 @@ function controls(){
  $('#rematch').disabled=$('#placeRoute').disabled=busy||!points.length
  for(const id of ['playFilm','seekFilm','speedFilm'])$('#'+id).disabled=busy||!!stream||(!saved&&!ready())
  $('#fileVideo').disabled=busy||connecting||!!stream
- $('#trace').disabled=checking||busy||!box||!ready()
+ $('#trace').disabled=checking||busy||!box||!ready()||(!stream&&!range)
  $('#stopTrace').hidden=!busy
  $('#traceProgress').hidden=!busy||!!liveRun
  $('#splitTrail').disabled=busy||!points.length;$('#saveTrail').disabled=busy||!points.length
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
 function reset(){
+ pickExact=false;clipStart=clipEnd=0;if(!saved&&!stream&&ready())seek.max=video.duration
+ $('#floorResult').textContent='Retry unaligned sections on the selected floor only.'
  resetCheck()
  picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
  endEdit();historyEdits=[]
@@ -1005,6 +1183,7 @@ video.onloadeddata=()=>{
 }
 video.addEventListener('seeked',()=>{if(!saved&&!busy&&!checking)showCrop()})
 video.onloadedmetadata=()=>{
+ $('#clipFrom').value=$('#clipTo').value=''
  scene.style.aspectRatio=video.videoWidth+'/'+video.videoHeight
  $('#emptyFilm').hidden=true;restoreBox();seek.max=stream?1:video.duration;seek.value=0
  video.playbackRate=stream?1:+$('#speedFilm').value
@@ -1041,9 +1220,12 @@ $('#playFilm').onclick=()=>{
  endEdit();refresh()
  if(points.length<2&&saved)return
  if(drawing){drawingMode(false);jump(0)}
- if(!saved)video.loop=$('#repeatLap').checked
+ if(!saved)video.loop=!clipEnd&&$('#repeatLap').checked
  if(placing){placing=false;camera=null;refresh()}
- if(!saved)return video.paused?video.play():video.pause()
+ if(!saved){
+  if(video.paused&&clipEnd&&(video.currentTime>=clipEnd-.01||video.currentTime<clipStart))jump(0)
+  return video.paused?video.play():video.pause()
+ }
  if(playing)return pauseRoute()
  if(clock>=+seek.max)jump(0)
  stamp=performance.now();playing=true;$('#playFilm').textContent='Pause';lapFrame=requestAnimationFrame(tick)
@@ -1056,9 +1238,9 @@ $('#speedFilm').onchange=e=>video.playbackRate=+e.target.value
 seek.oninput=()=>jump(+seek.value)
 video.ontimeupdate=()=>{
  if(saved||stream)return
- seek.value=video.currentTime
+ seek.value=videoTime()
  $('#clockFilm').textContent=time(video.currentTime)
- if(!busy)paint(video.currentTime)
+ if(!busy)paint(videoTime())
 }
 function seekFrame(t){
  return new Promise((resolve,reject)=>{
@@ -1077,14 +1259,18 @@ $('#trace').onclick=async()=>{
   camera=null;placing=false;reset();busy=true
   liveRun={frames:0,checked:0,width:video.videoWidth,height:video.videoHeight};controls();liveSample(liveRun);return
  }
+ const range=interval()
+ if(!range)return
  camera=null;placing=false;video.pause();reset();busy=true;abort=false;controls()
+ clipStart=range[0];clipEnd=range[1];video.loop=false
  logEvent('Trace started · '+video.videoWidth+'x'+video.videoHeight+' crop '+Math.round(box[2])+'x'+Math.round(box[3]))
  const state={frames:0}
- const duration=video.duration
+ const duration=clipEnd-clipStart
  try{
   for(let i=0;i<Math.ceil(duration*2.5)&&!abort;i++){
    const t=i*.4
-   await seekFrame(t)
+   await seekFrame(clipStart+t)
+   if(t>=duration-.00001)break
    capturePoint(state,t)
    $('#traceProgress').value=t/duration
    note.textContent='Tracing '+time(t)+' / '+time(duration)
@@ -1097,10 +1283,12 @@ $('#trace').onclick=async()=>{
    regroup()
    try{await matchMissing();note.textContent=(partial?'Partial trace':'Trace ready')+' · '+summaryText()}
    catch(e){note.textContent='Trace kept. Matching failed: '+e.message}
-   await seekFrame(0)
+   if(partial)clipEnd=Math.min(clipEnd,clipStart+points.at(-1).t+.4)
+   seek.max=clipEnd-clipStart
+   await seekFrame(clipStart)
   }
  }catch(e){reset();note.textContent=e.message}
- finally{busy=false;controls();paint(video.currentTime)}
+ finally{busy=false;controls();paint(videoTime())}
 }
 function regroup(){
  groups=[];active=-1
@@ -1172,7 +1360,7 @@ function paint(t){
  ctx.fillStyle='#09111c';ctx.fillRect(0,0,720,540)
  ctx.font='bold 20px system-ui';ctx.fillStyle='#bed1e1'
  if(!groups.length||placing){
-  if(placing)hint.textContent=picking?'Click near the start to center the search. Drag to pan.':'Click the first tile of this section. Scroll to zoom and drag to pan.'
+  if(placing)hint.textContent=pickExact?'Click your exact starting tile on Z'+level.value+'. Scroll to zoom.':picking?'Click near the start to center the search. Drag to pan.':'Click the first tile of this section. Scroll to zoom and drag to pan.'
   if(preview())return
   ctx.fillText('Your minimap trail will appear here',185,275)
   $('#routeStats').textContent='Waiting for trace';return

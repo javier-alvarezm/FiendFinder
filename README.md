@@ -148,3 +148,11 @@ Choose a party role and a map icon, then click a tile. Icons are independent of 
 Use Pick nearby tile before tracing to center the search. Issavi West · Goanna starts near the Z6 entrance. With a fresh 1280 × 720 recording it also sets the top-right crop for that layout. Verify the rectangle before tracing. Stop keeps the partial trace and starts matching. Match missing retries unaligned sections using saved snapshots. Changing the crop requires a fresh trace.
 
 OBS projector is an optional fallback where window sharing is supported. Select only a windowed OBS projector. The app rejects other sources if the picker does not identify a projector window. Local diagnostics retains the latest 100 events in the app profile. Save log creates a local file. Keep diagnostic files private and out of Git.
+
+### Exact start and clip range
+
+Select the city and floor, then Pick exact start and click the first tile. The next video or OBS trace uses that tile as its first anchor. Auto assumes ⅔ pixel per tile for the 720p OBS layout when a start is pinned. Choose a different Zoom for other minimap scales. Clear start restores automatic matching. Later disconnected sections still require alignment.
+
+Start and Finish accept seconds, mm:ss or hh:mm:ss with optional decimals. Use current marks the video playhead. Leave either bound blank to use the start or end of the file. Trace selection processes only that time range and replay times are relative to the selection. Full video clears the range for the next trace.
+
+For a saved unaligned route, choose its floor and press Search whole floor. The search uses cropped snapshots on that floor, skips sections that already have anchors, and leaves uncertain matches for manual placement. Review and save changes.
