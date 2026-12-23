@@ -124,6 +124,6 @@ $('#copyList').onclick=async()=>{
  try{await navigator.clipboard.writeText(copy);$('#copyList').textContent='Copied';setTimeout(()=>$('#copyList').textContent='Copy list',1500)}
  catch{prompt('Copy your shopping list',copy)}
 }
-$('#openImb').onclick=()=>{renderPlan();$('#imb').showModal()}
-$('#imbBack').onclick=()=>$('#imb').close()
+$('#openImb').onclick=()=>{renderPlan();page('imb')}
+$('#imbBack').onclick=()=>$('#home').click()
 })()

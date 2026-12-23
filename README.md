@@ -107,3 +107,9 @@ Static PNG artwork © CipSoft GmbH. Sources include [TibiaWiki images](https://g
 ### Signing Windows releases
 
 Install Windows SDK SignTool on PATH and a publicly trusted code-signing certificate with its private key in CurrentUser\My. From a clean checkout, run `./build.ps1 -SigningThumbprint <certificate-thumbprint>`. Both Windows editions must pass Authenticode and timestamp checks before packaging. Use `-TimestampUrl` to select another RFC 3161 service. Never commit a private key. Omitting the thumbprint creates an unsigned development build.
+
+### Hunting Routes (preview)
+
+From the dashboard, open Hunting Routes, choose a local video and draw a tight rectangle around the scrolling minimap with the character centered. Keep zoom and interface layout fixed. Trace full video samples every 0.4 seconds. Review the timeline and split at floor changes or teleports. Select the start of a manual section to undo the split. Save PNG exports the current section. Save WebM renders all sections at the selected playback speed, without audio or the rest of the screen.
+
+Tracking is relative to the crop. Motion estimates can drift, especially with overlays, quick movement or repetitive terrain. Gaps indicate unreliable matches. The preview retains up to 1,200 automatic map snapshots. Prefer short laps. Export before loading another clip or closing the app. No recording is sent to a server.

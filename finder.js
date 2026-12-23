@@ -333,8 +333,10 @@ function displayKills(){
  row.append(portrait(k.name),label,undo);entries.append(row)
  }
 }
-$('#records').onclick=()=>{displayKills();$('#log').showModal()}
-$('#closeLog').onclick=()=>$('#log').close()
+let returnToMap=true
+function showLog(map){returnToMap=map;displayKills();page('log')}
+$('#records').onclick=()=>showLog(true)
+$('#closeLog').onclick=()=>returnToMap?page('finderPage'):$('#home').click()
 $('#kill').onclick=()=>{
  if(!focus||savedId!==null)return
  focus.hunt=null; savedId=Date.now()
@@ -468,7 +470,7 @@ c.onpointerup=e=>{
  else setPin(...tile(e))
 }
 c.onpointercancel=()=>drag=null
-function resize(){c.width=c.clientWidth;c.height=c.clientHeight;draw()}
+function resize(){if(!c.clientWidth)return;c.width=c.clientWidth;c.height=c.clientHeight;draw()}
 const panel=$('main'),bar=$('#split')
 let desired=330
 try{desired=Number(localStorage.getItem('finder.sidebar'))||330}catch{}
@@ -507,6 +509,12 @@ new ResizeObserver(()=>{if(c.clientWidth!==c.width||c.clientHeight!==c.height)re
 window.onresize=resize;resize();floor(7);fit()
 
 
+function page(id){
+ for(const name of ['finderPage','dashboard','imb','routes','log']) $('#'+name).hidden=name!==id
+ $('#film').pause()
+ if(id==='finderPage'){resize();setWidth(desired)}
+ window.scrollTo(0,0)
+}
 const dashboard=$('#dashboard')
 $('#home').onclick=()=>{
  openJump(false)
@@ -518,14 +526,16 @@ $('#home').onclick=()=>{
   place.textContent=record.p.join(' / ')
   button.append(portrait(record.name),record.name,place)
   button.onclick=()=>{
-   dashboard.close()
+   page('finderPage')
    const [x,y,f]=record.p
    cx=x;cy=y;scale=6;floor(f);focus=null;render()
    say('Viewing saved find · '+record.name+' · '+place.textContent+'. Click a tile to set an origin.')
   }
   recent.append(button)
  }
- dashboard.showModal()
+ page('dashboard')
 }
-$('#backMap').onclick=$('#resume').onclick=()=>dashboard.close()
-$('#viewLog').onclick=()=>{dashboard.close();$('#records').click()}
+$('#backMap').onclick=$('#resume').onclick=()=>page('finderPage')
+$('#viewLog').onclick=()=>showLog(false)
+
+$('#home').click()
