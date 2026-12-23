@@ -181,6 +181,23 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 #playFilm{background:#87e6cf;color:#101d25;font-weight:700}
 #routes.wide .studio,#routes.savedLap .studio{grid-template-columns:minmax(210px,1fr) minmax(0,3fr)}
 @media(max-width:740px){#routes.wide .studio,#routes.savedLap .studio{grid-template-columns:1fr}}
+#routes .studio{grid-template-columns:minmax(270px,1fr) minmax(0,2.3fr)}
+#routes.wide .studio{grid-template-columns:235px minmax(0,1fr)}
+#editPane{padding-bottom:12px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+#editPane select{min-width:0;flex:1}
+#editHelp{color:#a9dcd7}
+#routeCity,#ideas{max-width:100%}
+#routes .well{padding:10px}
+@media(max-width:740px){#routes .studio,#routes.wide .studio{grid-template-columns:1fr}#routes .studio>.well:first-child{order:2}}
+
+#routes.wide{padding:5px;max-width:none;width:100%}
+#routes.wide>.shelf,#routes.wide>.row,#routes.wide .well:first-child>:not(#editPane),#routes.wide .well:last-child>#roles{display:none}
+#routes.wide .studio{gap:6px;grid-template-columns:245px minmax(0,1fr)}
+#routes.wide #trail{max-width:calc((100dvh - 165px)*1.333);margin:auto}
+#routes.wide .well{padding:5px}
+#routes.wide .motionBar,#routes.wide .routeBar{margin:3px 0}
+#routes.wide #editPane{max-height:94dvh;overflow:auto}
+@media(max-width:700px){#routes.wide .studio{grid-template-columns:1fr}}
 </style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
@@ -230,19 +247,29 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div class="tools"><button id="openImb"><b>Imbuements</b><small>Materials and costs</small></button><button id="openRoutes"><b>Hunting Routes</b><small>Trace a minimap from video</small></button></div>
 </section>
 <section hidden id="routes">
-<div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; LOCAL VIDEO</small><h2>Hunting Routes</h2></div><button id="routeBack">← Dashboard</button></div>
+<div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; MAP EDITOR</small><h2>Hunting Routes</h2></div><button id="routeBack">← Dashboard</button></div>
 <div class="routeBar shelf">
 <b>My routes</b><select id="library" aria-label="Saved hunts"><option value="">Saved locally</option></select><button id="restoreRoute">Open</button><button id="removeRoute">Delete</button>
 <input id="routeName" placeholder="Name this lap" maxlength="72" aria-label="Route name"><button id="storeRoute">Save route</button><small id="storageNote" role="status"></small>
 </div>
 <div class="shelf">
+<div class="routeBar"><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
 <div class="routeBar"><b>Hunting spot</b><input list="huntList" id="huntInput" placeholder="Search monster, tomb or town" aria-label="Search hunts"><datalist id="huntList"></datalist><select id="huntArea" aria-label="Spawn area"></select>
 <label>Floor <select id="huntZ"></select></label>
 <label>Zoom <select id="pixelScale"><option value="0">Auto</option><option value="0.5">½ px/tile</option><option value="1">1 px/tile</option><option value="2">2 px/tile</option><option value="4">4 px/tile</option><option value="8">8 px/tile</option></select></label></div>
-<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Leave blank for a video-only trace.</small><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div>
+<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div>
 </div>
 <div class="studio">
-<div class="well">
+<div class="well"><div id="editPane">
+<div class="eyebrow">SECTION EDITOR</div>
+<div id="segments"></div>
+<div class="routeBar"><select id="editMode" aria-label="Edit route"><option value="">Pan map</option><option value="extend">Extend section</option><option value="insert">Insert turn</option><option value="move">Move waypoint</option><option value="remove">Remove waypoint</option><option value="floor">Add next floor</option></select><button id="undoEdit">Undo edit</button></div>
+<div class="routeBar"><button id="deleteSection">Delete section</button><button id="doneEdit">Done</button></div>
+<div class="eyebrow">MAP ICONS</div>
+<div class="routeBar"><select id="iconRole" aria-label="Party member"></select><select id="iconKind" aria-label="Map icon"><option value="">Select icon</option><option>↑ Up</option><option>↓ Down</option><option>◎ Lure</option><option>✕ Kill</option><option>↝ Kite</option><option>⚑ Wait</option><option>Remove</option></select></div>
+<small id="editHelp">Choose a section, then an edit tool. Drag to pan. Save route to keep edits.</small>
+</div>
+
 <div class="routeBar"><label class="loadFilm">Choose video<input id="fileVideo" type="file" accept="video/*"></label><small id="filmName">MP4 or WebM · stays on this device</small></div>
 <div class="routeBar"><button id="obs">Connect OBS</button><button id="clearBox">Reset square</button><small>Virtual Camera · video only</small></div>
 <div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
@@ -252,7 +279,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <progress id="traceProgress" hidden max="1"></progress>
 </div>
 <div class="well">
-<div class="routeBar"><b>Route replay</b><small id="routeStats">Waiting for video</small></div>
+<div class="routeBar"><b>TibiaMaps.io · Route replay</b><small id="routeStats">Waiting for video</small></div>
 <div class="routeBar"><button id="playFilm" disabled>Play</button><input id="seekFilm" type="range" min="0" max="1" value="0" step=".01" disabled aria-label="Video position"><small id="clockFilm">0:00</small><select id="speedFilm" aria-label="Speed"><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
 <div class="motionBar">
 <button id="drawLap">Draw route</button><button id="undoPoint" hidden>Undo</button>
@@ -266,7 +293,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div id="packLegend"></div><small>Simulated pulls from nearby spawn data · up to 60 visible spawns. Positions and counts are estimates.</small>
 <div class="routeBar"><button disabled id="saveTrail">Save PNG</button><button disabled id="saveMovie">Save WebM</button><button disabled id="splitTrail">Split here</button></div>
 <small>Drag the timeline to follow the dot. Gold marks a pause, and a gap means uncertain movement. Split at stairs or teleports to separate sections.</small>
-<div id="segments"></div>
+
 </div>
 </div></section>
 

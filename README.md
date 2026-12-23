@@ -133,3 +133,11 @@ Simulate mobs animates nearby community spawn markers toward the route. It does 
 In OBS Studio, set up your scene and start Virtual Camera. In Hunting Routes, choose Connect OBS and approve camera access. The Windows app requests only the device named OBS Virtual Camera, with audio off. No OBS WebSocket, game access or input control is used. Camera visibility depends on Windows and WebView2 permissions. If the feed is black or OBS is missing, use a local recording instead.
 
 Check the preview and drag a tight rectangle around the moving minimap. The square is remembered as a fraction of the video frame and reused for both clips and OBS. Use Reset square if the layout changes. Choose the hunt and floor, then Start live trace. Finish lap disconnects the feed. Save route stores your replay locally, including cropped minimap snapshots. Returning to the dashboard disconnects OBS. The preview ends at 9,000 samples, 1,200 snapshots or 120 sections, whichever comes first.
+
+### Map editor
+
+Start in Hunting Routes on the bundled TibiaMaps.io map. Jump to a city or choose a suggested monster or tomb, then select an area and floor. Suggestions group community spawn positions by proximity and floor and are not character-level recommendations. Pan and zoom before pressing Draw route to keep your chosen start view. Video and OBS are optional. Automatic tracking still measures motion in the crop. Unmatched sections show a schematic grid until aligned.
+
+Choose a section in Section editor to extend it, insert a turn, move or remove a waypoint, or start a new floor. To add a floor, select Add next floor, choose the destination floor and click the landing tile. Editing the timeline creates an independent replay. Split here works on saved routes. Undo edit retains up to 20 recent section or marker edits in the working session.
+
+Choose a party role and a map icon, then click a tile. Icons are independent of the timed action tags. Remove deletes the closest marker. Click Done and Save route to persist changes. Each role represents a vocation, not an independently tracked character.

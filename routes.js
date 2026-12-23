@@ -245,9 +245,10 @@ $('#drawLap').onclick=()=>{
  if(drawing){drawingMode(false);if(points.length)jump(0);return}
  if(!centerSpot()){hint.textContent='Choose a monster, tomb or town before drawing.';hunt.focus();return}
  if(points.length&&!confirm('Start a new route? Save any changes before replacing this lap.'))return
+ const startView=!points.length&&camera?camera:null
  pauseRoute();saved=true;placing=false;reset();drawingMode(true)
  const [x,y]=centerSpot()
- camera={x,y,k:11};box=[0,0,96,96];clock=0;seek.value=0
+ camera=startView||{x,y,k:11};box=[0,0,96,96];clock=0;seek.value=0
  $('#routes').classList.add('savedLap')
  $('#fileVideo').value='';$('#filmName').textContent='Hand-drawn lap'
  $('#routeName').value=hunt.value+' · Z'+level.value
@@ -341,6 +342,140 @@ function drawMotion(path,current,next,t){
 
 const shelf=$('#library'),hunt=$('#huntInput'),area=$('#huntArea'),level=$('#huntZ'),hint=$('#mapHint')
 let saved=false,playing=false,clock=0,stamp=0,camera=null,placing=false,dragMap=null,viewTime=0
+const mode=$('#editMode'),kind=$('#iconKind'),help=$('#editHelp')
+let historyEdits=[],moving=null
+for(const r of Object.keys(colors))$('#iconRole').add(new Option(r,r))
+function endEdit(){
+ mode.value=kind.value='';moving=null
+ help.textContent='Choose a section, then an edit tool. Drag to pan. Save route to keep edits.'
+}
+function checkpoint(){
+ historyEdits.push({points:points.map(p=>({...p})),time:viewTime})
+ if(historyEdits.length>20)historyEdits.shift()
+}
+function changeTimeline(time){
+ saved=true
+ $('#routes').classList.add('savedLap')
+ seek.max=points.at(-1)?.t||1
+ regroup();controls();jump(Math.min(+seek.max,Math.max(0,time)))
+}
+function editTool(isIcon){
+ if(isIcon)mode.value=''
+ else kind.value=''
+ moving=null
+ if(!mode.value&&!kind.value){endEdit();refresh();return}
+ if(!selected()?.anchor||busy||stream||placing){
+  endEdit();help.textContent='First draw a route or align this section with Set start.';return
+ }
+ pauseRoute();drawingMode(false)
+ help.textContent=kind.value?'Click the map to place the icon. Choose Remove to erase the closest icon.':({
+  extend:'Click to draw from the end of this section. Later sections shift in time.',
+  insert:'Click the missing turn. It will be inserted on the nearest route segment.',
+  move:'Click a waypoint, then click its new tile.',
+  remove:'Click the waypoint to remove. The first tile anchors the section.',
+  floor:'Choose a different Floor above and click the landing tile to start a new section.'
+ })[mode.value]
+ refresh()
+}
+mode.onchange=()=>editTool(false)
+kind.onchange=()=>editTool(true)
+$('#doneEdit').onclick=()=>{endEdit();refresh()}
+$('#undoEdit').onclick=()=>{
+ if(busy||stream||!historyEdits.length)return
+ pauseRoute();endEdit();drawingMode(false)
+ const before=historyEdits.pop();points=before.points;changeTimeline(before.time)
+}
+$('#deleteSection').onclick=()=>{
+ if(busy||stream||active<0)return
+ if(groups.length<2){help.textContent='Keep at least one section. Use Draw route to start over.';return}
+ if(!confirm('Remove this section from the working route?'))return
+ pauseRoute();checkpoint();endEdit();drawingMode(false)
+ const g=groups[active],index=points.indexOf(g.items[0])
+ points.splice(index,g.items.length)
+ if(points[index])points[index].manual=false
+ const offset=(points[index]?.t??g.start)-g.start
+ for(let i=index;i<points.length;i++)points[i].t-=offset
+ camera=null;changeTimeline(g.start)
+}
+function editTile(e){
+ const first=selected()
+ if(!first?.anchor||busy||placing)return
+ const a=first.anchor,path=groups[active].items,v=dragMap.v,[dx,dy]=cursor(e)
+ const x=Math.round(v.x+dx/v.k),y=Math.round(v.y+dy/v.k)
+ const pos={x:first.x+(x-a.x)/a.sx,y:first.y+(y-a.y)/a.sy}
+ const gap=p=>Math.hypot((p.x-pos.x)*a.sx,(p.y-pos.y)*a.sy)
+ const nearest=path.reduce((u,w)=>gap(u)<gap(w)?u:w)
+ const last=path.at(-1),end=points.indexOf(last)
+ if(kind.value){
+  const pins=first.pins||[]
+  if(kind.value==='Remove'){
+   const pick=pins.reduce((best,p)=>!best||gap(p)<gap(best)?p:best,null)
+   if(!pick||gap(pick)*v.k>30)return
+   checkpoint();first.pins=pins.filter(p=>p!==pick)
+  }else{
+   checkpoint();first.pins=[...pins,{...pos,role:$('#iconRole').value,icon:kind.value}]
+  }
+  paint(viewTime);return
+ }
+ if(mode.value==='extend'||mode.value==='floor'){
+  const floorChange=mode.value==='floor'
+  if(floorChange&&+level.value===a.z){help.textContent='Select another floor first.';return}
+  if(!floorChange&&gap(last)<.1)return
+  checkpoint()
+  const dt=floorChange?.5:Math.max(.2,gap(last)/4)
+  for(let j=end+1;j<points.length;j++)points[j].t+=dt
+  const next=floorChange?{x:0,y:0,cut:true,anchor:{x,y,z:+level.value,sx:1,sy:1,manual:true}}:pos
+  next.t=last.t+dt;points.splice(end+1,0,next)
+  if(floorChange){mode.value='extend';help.textContent='Click to extend the new floor.'}
+  changeTimeline(next.t);return
+ }
+ if(mode.value==='insert'){
+  let best=Infinity,at=0
+  for(let j=1;j<path.length;j++){
+   const u=path[j-1],w=path[j]
+   const d=gap(u)+gap(w)-Math.hypot((w.x-u.x)*a.sx,(w.y-u.y)*a.sy)
+   if(d<best&&w.t-u.t>.02){best=d;at=j}
+  }
+  if(!at){help.textContent='Use Extend section to add another waypoint.';return}
+  const u=path[at-1],w=path[at]
+  checkpoint();pos.t=(u.t+w.t)/2
+  points.splice(points.indexOf(w),0,pos);changeTimeline(pos.t);return
+ }
+ if(!moving&&gap(nearest)*v.k>26){help.textContent='Click closer to a waypoint.';return}
+ if(mode.value==='move'&&moving){
+  if(!path.includes(moving)){moving=null;return}
+  checkpoint()
+  if(moving===first){
+   for(const p of path.slice(1)){p.x-=pos.x-first.x;p.y-=pos.y-first.y}
+   first.pins=first.pins?.map(p=>({...p,x:p.x-pos.x+first.x,y:p.y-pos.y+first.y}))
+   first.anchor={...a,x,y}
+  }else Object.assign(moving,pos)
+  const t=moving.t;moving=null;changeTimeline(t);help.textContent='Waypoint moved. Select another or click Done.';return
+ }
+ if(mode.value==='move'){moving=nearest;help.textContent='Now click its new tile.';paint(viewTime)}
+ if(mode.value==='remove'){
+  if(nearest===first){help.textContent='Move the first waypoint instead. It anchors the section.';return}
+  checkpoint();points.splice(points.indexOf(nearest),1);changeTimeline(Math.min(nearest.t,groups[active].items.at(-2)?.t??first.t))
+ }
+}
+function drawPins(path){
+ if(['insert','move','remove'].includes(mode.value))for(const p of path){
+  ctx.beginPath();ctx.arc(...xy(p),moving===p?9:4,0,Math.PI*2);ctx.fillStyle=moving===p?'#ffe082':'white';ctx.fill();ctx.strokeStyle='#122030';ctx.lineWidth=2;ctx.stroke()
+ }
+ ctx.save();ctx.font='bold 15px system-ui'
+ const offsets=new Map()
+ for(const p of path[0].pins||[]){
+  const [x,y]=xy(p),key=x+','+y,n=offsets.get(key)||0
+  offsets.set(key,n+1)
+  const title=p.icon+' · '+p.role,color=colors[p.role],w=ctx.measureText(title).width+14
+  ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill()
+  const left=Math.max(2,Math.min(718-w,x-w/2)),top=y<80?y+16+n*26:y-44-n*26
+  ctx.fillStyle='#08131df5';ctx.fillRect(left,top,w,24)
+  ctx.fillStyle=color;ctx.fillText(title,left+7,top+17)
+ }
+ ctx.restore()
+}
+
 const maps=new Map()
 function mapImage(z){
  if(!maps.has(z)){
@@ -356,6 +491,16 @@ const places=new Map([...Object.entries(towns).map(([name,p])=>[name,[[...p,7]]]
 for(const name of [...places.keys()].sort())$('#huntList').append(new Option(name,name))
 for(let f=0;f<16;f++)level.add(new Option('Z'+f,f))
 level.value=7
+const cityMenu=$('#routeCity'),ideas=$('#ideas')
+for(const name of Object.keys(towns).sort())cityMenu.add(new Option(name,name))
+for(const name of ['Cobra Assassin','Cobra Scout','Asura Dawnfire','Dawnfire Asura','Midnight Asura','Werehyaena','Werelion','Burster Spectre','Gazer Spectre','Ripper Spectre','Lava Lurker','Ravenous Lava Lurker','Frost Flower Asura','Grim Reaper','Medusa','Silencer','Frazzlemaw','Guzzlemaw','Draken Warmaster','Draken Spellweaver','Quara Predator','Summer Court','Crazed Summer Vanguard','Crazed Winter Vanguard','Falcon Knight','Sphinx','Crypt Warden','Lost Soul','Rotworm','Cyclops','Dragon Lord','Demon','Bonebeast','Ancient Scarab',...tombs.map(t=>t[0]+' Tomb')]){
+ if(places.has(name))ideas.add(new Option(name,name))
+}
+for(const menu of [cityMenu,ideas])menu.onchange=()=>{
+ if(!menu.value)return
+ hunt.value=menu.value;hunt.oninput();menu.value=''
+ if(points.length)hint.textContent='Area chosen. Use Set start to realign or Draw route to start a new lap.'
+}
 function centerSpot(){return area.value?area.value.split(',').map(Number):null}
 function chooseSpot(){
  if(placing){placing=false;refresh()}
@@ -379,11 +524,12 @@ hunt.oninput=()=>{
    area.add(new Option(nearestCity(...p.slice(0,2))+' · Z'+p[2]+' · '+p[0]+', '+p[1]+' ('+count+')',p.join(',')))
   }
   if(clusters.length)area.selectedIndex=1
+  $('#spotNote').textContent=clusters.length===1?'One area':clusters.length+' areas · ordered by spawn count'
  }
  chooseSpot()
 }
 area.onchange=chooseSpot
-level.onchange=()=>{if(!points.length)paint(0)}
+level.onchange=()=>{if(!points.length)paint(0);else if(mode.value==='floor'||placing)refresh()}
 function fitView(x,y,z,k){
  const im=mapImage(z)
  pen.fillStyle='#09111c';pen.fillRect(0,0,720,540)
@@ -460,9 +606,14 @@ function worldLayer(group){
 function refresh(){groups[active]?.button.classList.remove("active");active=-1;paint(viewTime)}
 function selected(){return groups[active]?.items[0]}
 $('#mapFit').onclick=()=>{camera=null;refresh()}
+const expand=$('#expandRoute'),floorPicker=level.parentElement
+const homeRow=expand.parentElement,levelRow=floorPicker.parentElement
 $('#expandRoute').onclick=e=>{
  const wide=$('#routes').classList.toggle('wide')
- e.target.textContent=wide?'Side by side':'Large map'
+ if(wide)$('#editPane').prepend(expand,floorPicker)
+ else{homeRow.append(expand);levelRow.insertBefore(floorPicker,levelRow.lastElementChild)}
+ e.target.textContent=wide?'Exit large map':'Large map'
+ window.scrollTo(0,0)
 }
 $('#rematch').onclick=async()=>{
  const p=selected()
@@ -475,6 +626,7 @@ $('#rematch').onclick=async()=>{
  }finally{busy=false;controls()}
 }
 $('#placeRoute').onclick=()=>{
+ endEdit()
  if(placing){placing=false;camera=null;refresh();return}
  if(!selected()||!centerSpot()||busy||drawing)return
  if(!+$('#pixelScale').value){hint.textContent='Choose minimap pixels per tile before placing the start.';return}
@@ -505,6 +657,7 @@ trail.onpointermove=e=>{
  dragMap.moved=true;camera={x:v.x+(start[0]-x)/v.k,y:v.y+(start[1]-y)/v.k,k:v.k};refresh()
 }
 trail.onpointerup=e=>{
+ if((mode.value||kind.value)&&dragMap&&!dragMap.moved&&!placing){editTile(e);dragMap=null;return}
  if(drawing&&dragMap&&!dragMap.moved){appendPoint(e);dragMap=null;return}
  if(placing&&dragMap&&!dragMap.moved&&+$("#pixelScale").value){
   const {v}=dragMap,[x,y]=cursor(e),s=+$('#pixelScale').value
@@ -579,6 +732,7 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ for(const el of [mode,kind,$('#deleteSection'),$('#undoEdit'),cityMenu,ideas])el.disabled=!!stream||busy
  $('#obs').textContent=stream?'Disconnect OBS':connecting?'Connecting…':'Connect OBS'
  $('#obs').disabled=connecting||busy&&!stream
  $('#clearBox').disabled=busy||saved||!box
@@ -593,10 +747,11 @@ function controls(){
  $('#trace').disabled=busy||!box||!ready()
  $('#stopTrace').hidden=!busy
  $('#traceProgress').hidden=!busy||!!liveRun
- $('#splitTrail').disabled=busy||saved||!points.length;$('#saveTrail').disabled=busy||!points.length
+ $('#splitTrail').disabled=busy||!points.length;$('#saveTrail').disabled=busy||!points.length
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
 function reset(){
+ endEdit();historyEdits=[]
  lapEnd=0;pack=[];lastLegend="";$("#lapStatus").textContent="";$("#packLegend").replaceChildren()
  points=[];groups=[];active=-1;$('#segments').replaceChildren()
  controls();paint(0)
@@ -648,6 +803,7 @@ scene.onpointerup=e=>{
  reset()
 }
 $('#playFilm').onclick=()=>{
+ endEdit();refresh()
  if(points.length<2&&saved)return
  if(drawing){drawingMode(false);jump(0)}
  if(!saved)video.loop=$('#repeatLap').checked
@@ -719,8 +875,8 @@ function regroup(){
  for(const p of points){
   if(p.cut){
    const button=document.createElement('button')
-   button.textContent=(groups.length+1)+' · '+time(p.t)
-   button.onclick=()=>{if(!busy)jump(p.t)}
+   button.textContent=(groups.length+1)+' · '+time(p.t)+(p.anchor?' · Z'+p.anchor.z:' · Align')
+   button.onclick=()=>{if(!busy){pauseRoute();drawingMode(false);endEdit();camera=null;jump(p.t);refresh()}}
    list.append(button);groups.push({start:p.t,items:[],button})
   }
   groups.at(-1).items.push(p)
@@ -728,19 +884,32 @@ function regroup(){
  detectLap()
 }
 $('#splitTrail').onclick=()=>{
- const p=points.findLast(p=>p.t<=video.currentTime+.001)
- if(!p)return
- if(p.manual){p.manual=false;p.cut=false;delete p.anchor}
+ pauseRoute();endEdit();drawingMode(false)
+ const p=points.findLast(p=>p.t<=viewTime+.001)
+ if(!p||(!p.manual&&p.cut)||p===points[0])return
+ checkpoint()
+ if(p.manual){
+  const previous=groups[active-1]?.items[0]
+  if(previous&&p.pins?.length)previous.pins=[...(previous.pins||[]),...p.pins]
+  delete p.pins;p.manual=false;p.cut=false;delete p.anchor
+ }
  else if(!p.cut){
-  if(!p.image){
+  if(!p.image&&!saved){
    reader.drawImage(video,...box,0,0,96,96)
    p.image=reader.getImageData(0,0,96,96)
   }
   const first=selected()
-  if(first?.anchor){const [x,y]=world(p,first);p.anchor={...first.anchor,x,y}}
+  if(first?.anchor){
+   const [x,y]=world(p,first);p.anchor={...first.anchor,x,y}
+   if(first.pins){
+    const items=groups[active].items,split=items.indexOf(p)
+    const after=pin=>items.indexOf(items.reduce((a,b)=>Math.hypot(a.x-pin.x,a.y-pin.y)<Math.hypot(b.x-pin.x,b.y-pin.y)?a:b))>=split
+    p.pins=first.pins.filter(after);first.pins=first.pins.filter(pin=>!after(pin))
+   }
+  }
   p.manual=true;p.cut=true
  }
- regroup();paint(video.currentTime)
+ regroup();paint(viewTime)
 }
 const layer=document.createElement('canvas')
 layer.width=1440;layer.height=1080
@@ -757,12 +926,8 @@ function backdrop(group){
  xy=p=>[360+(p.x-(left+right)/2)*k*ratio,270+(p.y-(top+bottom)/2)*k]
  if(group.items[0].anchor)worldLayer(group)
  else{
- pen.imageSmoothingEnabled=false
- for(const p of group.items)if(p.image){
-  reader.putImageData(p.image,0,0)
-  const [x,y]=xy(p)
-  pen.drawImage(sample,x-48*k*ratio,y-48*k,96*k*ratio,96*k)
- }
+ pen.strokeStyle='#1c3446';pen.lineWidth=1
+ for(let i=0;i<=720;i+=24){pen.beginPath();pen.moveTo(i,0);pen.lineTo(i,540);pen.moveTo(0,i);pen.lineTo(720,i);pen.stroke()}
  }
  pen.fillStyle=group.items[0].anchor?'#06132318':'#06132377';pen.fillRect(0,0,720,540)
  pen.beginPath()
@@ -780,6 +945,14 @@ function paint(t){
   $('#routeStats').textContent='Waiting for trace';return
  }
  const index=Math.max(0,groups.findLastIndex(g=>g.start<=t+.001)),group=groups[index]
+ if(mode.value==='floor'&&group.items[0].anchor&&+level.value!==group.items[0].anchor.z){
+  active=index
+  const v=camera||currentView
+  fitView(v.x,v.y,+level.value,v.k)
+  $('#lapFloor').textContent='Z'+level.value
+  hint.textContent='Choose the landing tile on Z'+level.value
+  return
+ }
  if(active!==index){
   if(active>=0)camera=null
   groups[active]?.button.classList.remove('active');active=index;group.button.classList.add('active')
@@ -800,13 +973,13 @@ function paint(t){
   ctx.beginPath();ctx.arc(...xy(p),r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#09111c';ctx.stroke()
  }
  for(const p of path)if(p.pause&&p.t<=t)marker(p,'#ffbc53',7)
- marker(path[0],'white',6);const live=drawMotion(path,current,next,t)
+ marker(path[0],'white',6);const live=drawMotion(path,current,next,t);drawPins(path)
  $('#splitTrail').textContent=current.manual?'Undo split':'Split here'
  const label='Section '+(index+1)+' / '+groups.length
  ctx.fillStyle='#061323aa';ctx.fillRect(0,0,720,38);ctx.fillStyle='white';ctx.fillText(label,18,28);ctx.fillText(time(t),630,28)
  $('#routeStats').textContent=label
  const first=path[0]
- hint.textContent=first.anchor?(first.anchor.manual?'Placed':'Estimated')+' · '+world(live,first).map(Math.round).join(', ')+' · Z'+first.anchor.z+' · Scroll to zoom, drag to pan':'Video map · Unmatched. Select a hunt and floor, then Match section.'
+ hint.textContent=first.anchor?(first.anchor.manual?'Placed':'Estimated')+' · '+world(live,first).map(Math.round).join(', ')+' · Z'+first.anchor.z+' · Scroll to zoom, drag to pan':'Unaligned path · Select an area and floor, then Match section or Set start.'
 
 }
 function download(blob,name){
@@ -845,5 +1018,5 @@ $('#saveMovie').onclick=async()=>{
  }catch{note.textContent='Video export unavailable. Save a PNG instead.'}
  finally{stream.getTracks().forEach(t=>t.stop());busy=false;controls();paint(previous)}
 }
-reset()
+hunt.value='Thais';hunt.oninput();reset()
 })()
