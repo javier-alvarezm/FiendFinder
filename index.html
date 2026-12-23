@@ -198,6 +198,14 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 #routes.wide .motionBar,#routes.wide .routeBar{margin:3px 0}
 #routes.wide #editPane{max-height:94dvh;overflow:auto}
 @media(max-width:700px){#routes.wide .studio{grid-template-columns:1fr}}
+#checkPanel{display:flex;gap:10px;align-items:center;margin:8px 0}
+#cropSample{width:92px;height:92px;cursor:default;border:1px solid #69dfcc;image-rendering:pixelated}
+#positionNote{display:block;font-size:12px;line-height:1.35;color:#aadccc;margin-top:5px}
+#routes.livePreview .well:first-child{display:flex;flex-direction:column}
+.livePreview #editPane{order:3}
+.livePreview .well:first-child details{order:4}
+.livePreview .well:first-child p{order:2}
+.livePreview #scene{flex-shrink:0}
 </style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
@@ -273,12 +281,14 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div class="routeBar"><label class="loadFilm">Choose video<input id="fileVideo" type="file" accept="video/*"></label><small id="filmName">MP4 or WebM · stays on this device</small></div>
 <div class="routeBar"><button id="obs">Connect OBS</button><button id="projector">OBS projector</button><button id="obsLayout">Top-right preset</button><button id="clearBox">Reset square</button><small>Virtual Camera · video only</small></div>
 <small id="obsStatus" role="status">For projector mode choose Windowed Projector (Preview) in OBS first.</small>
-<details><summary>Local diagnostics</summary><pre style="white-space:pre-wrap;max-height:150px;overflow:auto" id="diagnosticText"></pre><button id="saveEvents">Save log</button><button id="clearEvents">Clear log</button></details>
+
+<div id="checkPanel" hidden><canvas id="cropSample" width="144" height="144"></canvas><div><button id="checkPosition">Check position</button><small id="positionNote" role="status"></small></div></div>
 <div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
 
 <p>Pause on a clear frame. Drag a box around just the moving minimap, centered on your character. Keep the zoom fixed and leave out borders and buttons.</p>
 <div class="routeBar"><button disabled id="trace">Trace full video</button><button id="stopTrace" hidden>Stop</button><small id="traceNote" role="status">Select at least 48 × 48 pixels.</small></div>
 <progress id="traceProgress" hidden max="1"></progress>
+<details><summary>Local diagnostics</summary><pre style="white-space:pre-wrap;max-height:150px;overflow:auto" id="diagnosticText"></pre><button id="saveEvents">Save log</button><button id="clearEvents">Clear log</button></details>
 </div>
 <div class="well">
 <div class="routeBar"><b>TibiaMaps.io · Route replay</b><small id="routeStats">Waiting for video</small></div>

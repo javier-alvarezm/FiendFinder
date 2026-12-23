@@ -32,9 +32,52 @@ const reader=sample.getContext('2d',{willReadFrequently:true})
 let url,box,origin,busy=false,abort=false,groups=[],active=-1,points=[],movieTime=null
 const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const ready=()=>video.readyState>=1&&(!!stream||Number.isFinite(video.duration)&&video.duration>0)
+let checkId=0,lastCheck=null,checking=false
+function resetCheck(){
+ checkId++;lastCheck=null;checking=false
+ $('#positionNote').textContent='Check the crop and select your current area.'
+ $('#checkPosition').disabled=false
+}
+function showCrop(){
+ if(!box||saved||video.readyState<2)return
+ const pen=$('#cropSample').getContext('2d')
+ pen.imageSmoothingEnabled=false
+ pen.drawImage(video,...box,0,0,144,144)
+}
+$('#checkPosition').onclick=async()=>{
+ if(checking||busy||!box||saved)return
+ const out=$('#positionNote')
+ if(!centerSpot()||picking){out.textContent='Choose a city or click a nearby tile first.';return}
+ if(video.readyState<2){out.textContent='Waiting for video. Try again.';return}
+ if(!stream)video.pause()
+ resetCheck();showCrop()
+ const id=checkId
+ checking=true;controls()
+ out.textContent='Checking the selected area and adjacent floors…'
+ try{
+  if(!stream)await seekFrame(Math.max(.01,video.currentTime))
+  if(id!==checkId)return
+  showCrop()
+  reader.drawImage(video,...box,0,0,96,96)
+  const m=await locate(reader.getImageData(0,0,96,96),centerSpot(),+level.value)
+  if(id!==checkId)return
+  lastCheck=m
+  if(m){
+   camera={x:m.x,y:m.y,k:6}
+   out.textContent='Estimated '+m.x+', '+m.y+' · Z'+m.z+' · Snapshot only. Start tracing to follow.'
+  }else{
+   camera=null
+   out.textContent='No reliable match. Check the square, nearest city and floor.'
+  }
+  logEvent(m?'Position check matched':'Position check inconclusive')
+  refresh()
+ }catch{if(id===checkId)out.textContent='Could not read the preview. Check the video source.'}
+ finally{if(id===checkId){checking=false;controls()}}
+}
 const cropKey='hunt.minimap.v1'
 let stream=null,connecting=false,liveRun=null,cropBefore=null
 function applyBox(rect){
+ resetCheck()
  if(!rect){crop.hidden=true;box=null;return}
  const [x,y,w,h]=rect
  box=[x*video.videoWidth,y*video.videoHeight,w*video.videoWidth,h*video.videoHeight]
@@ -76,7 +119,7 @@ function disconnect(message){
  const running=liveRun
  if(running){clearTimeout(running.timer);liveRun=null;busy=false}
  if(stream){
-  obsStatus("OBS disconnected.");const old=stream;stream=null
+  obsStatus("OBS disconnected.");resetCheck();const old=stream;stream=null
   for(const track of old.getTracks())track.stop()
   video.srcObject=null;video.removeAttribute('src');video.load()
   releaseCamera();crop.hidden=true;$('#emptyFilm').hidden=false
@@ -578,6 +621,7 @@ $('#goanna').onclick=()=>{
  if(!saved&&ready()&&video.videoWidth===1280&&video.videoHeight===720&&!points.length)$('#obsLayout').click()
 }
 $('#nearStart').onclick=()=>{
+ resetCheck()
  if(busy)return
  pauseRoute();endEdit();drawingMode(false)
  if(!centerSpot()){hunt.value='Thais';hunt.oninput()}
@@ -587,13 +631,14 @@ $('#nearStart').onclick=()=>{
 }
 function centerSpot(){return area.value?area.value.replace(/^pin:/,'').split(',').map(Number):null}
 function chooseSpot(){
+ resetCheck()
  picking=false;$('#nearStart').textContent='Pick nearby tile'
  if(placing){placing=false;refresh()}
  const pos=centerSpot()
  if(pos)level.value=pos[2]
  camera=null;placing=false
  hint.textContent=pos?'Search within 280 tiles of '+pos.join(', ')+'. Confirm the floor before tracing.':'Select a listed hunt for world-map matching.'
- if(!points.length)paint(0)
+ if(!points.length){controls();paint(0)}
 }
 hunt.oninput=()=>{
  area.replaceChildren(new Option('No area',''))
@@ -614,7 +659,8 @@ hunt.oninput=()=>{
  chooseSpot()
 }
 area.onchange=chooseSpot
-level.onchange=()=>{if(!points.length)paint(0);else if(mode.value==='floor'||placing)refresh()}
+$('#pixelScale').onchange=()=>{resetCheck();controls();refresh()}
+level.onchange=()=>{resetCheck();controls();if(!points.length)paint(0);else if(mode.value==='floor'||placing)refresh()}
 function fitView(x,y,z,k){
  const im=mapImage(z)
  pen.fillStyle='#09111c';pen.fillRect(0,0,720,540)
@@ -626,8 +672,12 @@ function preview(){
  const p=centerSpot()
  if(!p)return false
  const v=camera||{x:p[0],y:p[1],k:2}
- fitView(v.x,v.y,+level.value,v.k)
- $('#routeStats').textContent='Area preview · Z'+level.value
+ fitView(v.x,v.y,lastCheck?.z??+level.value,v.k)
+ if(lastCheck){
+  const x=360+(lastCheck.x-v.x)*v.k,y=270+(lastCheck.y-v.y)*v.k
+  ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fillStyle='#6effe3';ctx.fill();ctx.strokeStyle='#071521';ctx.lineWidth=4;ctx.stroke()
+ }
+ $('#routeStats').textContent=lastCheck?'Snapshot · Z'+lastCheck.z:'Area preview · Z'+level.value
  return true
 }
 // Compare terrain at two resolutions. OBS downscaling blends several tiles into one pixel.
@@ -899,11 +949,16 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ $('#routes').classList.toggle('livePreview',!!stream)
+ $('#checkPanel').hidden=saved||!box||!ready()||busy||!!points.length
+ $('#checkPosition').disabled=checking
+ if(!$('#checkPanel').hidden&&!checking)showCrop()
+ cityMenu.disabled=ideas.disabled=busy
  $('#projector').disabled=busy||connecting||!!stream
  $('#nearStart').disabled=$('#goanna').disabled=busy
  $('#obsLayout').disabled=busy||saved||!ready()
  $('#matchMissing').disabled=busy||!groups.length
- for(const el of [mode,kind,$('#deleteSection'),$('#undoEdit'),cityMenu,ideas])el.disabled=!!stream||busy
+ for(const el of [mode,kind,$('#deleteSection'),$('#undoEdit')])el.disabled=!!stream||busy
  $('#obs').textContent=stream?'Disconnect OBS':connecting?'Connecting…':'Connect OBS'
  $('#obs').disabled=connecting||busy&&!stream
  $('#clearBox').disabled=busy||saved||!box
@@ -915,13 +970,14 @@ function controls(){
  $('#rematch').disabled=$('#placeRoute').disabled=busy||!points.length
  for(const id of ['playFilm','seekFilm','speedFilm'])$('#'+id).disabled=busy||!!stream||(!saved&&!ready())
  $('#fileVideo').disabled=busy||connecting||!!stream
- $('#trace').disabled=busy||!box||!ready()
+ $('#trace').disabled=checking||busy||!box||!ready()
  $('#stopTrace').hidden=!busy
  $('#traceProgress').hidden=!busy||!!liveRun
  $('#splitTrail').disabled=busy||!points.length;$('#saveTrail').disabled=busy||!points.length
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
 function reset(){
+ resetCheck()
  picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
  endEdit();historyEdits=[]
  lapEnd=0;pack=[];lastLegend="";$("#lapStatus").textContent="";$("#packLegend").replaceChildren()
@@ -941,6 +997,13 @@ $('#fileVideo').onchange=e=>{
 }
 video.onerror=()=>{if(stream){disconnect('OBS stream error.');return}note.textContent='Cannot decode this file. Try H.264 MP4 or VP9 WebM.';controls()}
 video.onresize=()=>{if(!saved&&ready()&&!busy){scene.style.aspectRatio=video.videoWidth+'/'+video.videoHeight;restoreBox();controls()}}
+video.onloadeddata=()=>{
+ if(!saved&&!busy){
+  if(!stream&&video.currentTime===0)video.currentTime=.01
+  controls()
+ }
+}
+video.addEventListener('seeked',()=>{if(!saved&&!busy&&!checking)showCrop()})
 video.onloadedmetadata=()=>{
  scene.style.aspectRatio=video.videoWidth+'/'+video.videoHeight
  $('#emptyFilm').hidden=true;restoreBox();seek.max=stream?1:video.duration;seek.value=0
@@ -1008,6 +1071,7 @@ function seekFrame(t){
 }
 $('#stopTrace').onclick=()=>{if(liveRun)disconnect('OBS stopped. Review and save this lap.');else abort=true}
 $('#trace').onclick=async()=>{
+ resetCheck()
  if(picking){hint.textContent='Click your nearby starting tile or cancel the pick first.';return}
  if(stream){
   camera=null;placing=false;reset();busy=true
