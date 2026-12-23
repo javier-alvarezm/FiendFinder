@@ -131,8 +131,15 @@ async function connectOBS(projector=false){
    if(!navigator.mediaDevices.getDisplayMedia)throw Error('Window sharing unavailable in this runtime.')
    feed=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'window'},audio:false,monitorTypeSurfaces:'exclude'})
    const track=feed.getVideoTracks()[0]
-   if(track.getSettings().displaySurface!=='window'||!/(projector|proyector|projetor)/i.test(track.label)){
-    throw Error('Select an OBS windowed projector. Other sources are rejected.')
+   const surface=track.getSettings().displaySurface
+   const label=(track.label||'').trim()
+   const named=/projector|proyector|projetor/i.test(label)
+   const generic=!label||/^(window|ventana|janela)(?:$|[: #_-])/i.test(label)
+   logEvent('Picker · '+(['window','monitor','browser'].includes(surface)?surface:'unknown')+' · '+(named?'projector title':generic?'generic label':'other title'))
+   if(surface&&surface!=='window')throw Error('Choose a window in the picker. Screens and tabs are not supported.')
+   if(!named){
+    if(!generic||(!surface&&!label))throw Error('Choose the OBS projector window, not the game or the full screen.')
+    if(!confirm('Windows supplied a generic window label. Did you select the OBS projector (Proyector) window? Cancel if you selected anything else.'))throw Error('Projector selection cancelled.')
    }
   }else{
    obsStatus('Looking for OBS Virtual Camera…')
@@ -160,7 +167,7 @@ async function connectOBS(projector=false){
   if(id!==attempt)return
   if(stream)disconnect()
   else releaseCamera()
-  const reason=({NotAllowedError:'Access denied or picker cancelled.',NotReadableError:'Video unavailable. Restart Virtual Camera in OBS.',NotFoundError:'OBS device not found.'})[e.name]||(e.name==='Error'?e.message:'Unable to open OBS.')
+  const reason=({NotAllowedError:'Access denied or picker cancelled.',NotReadableError:'Windows found OBS but could not open it. Check the OBS Virtual Camera installation or use OBS projector.',NotFoundError:'OBS device not found.'})[e.name]||(e.name==='Error'?e.message:'Unable to open OBS.')
   obsStatus(e.name+' · '+reason);note.textContent=reason
  }finally{if(id===attempt){clearTimeout(watchdog);connecting=false;controls()}}
 }
