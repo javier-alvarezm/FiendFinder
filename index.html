@@ -156,6 +156,17 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 #segments .active{border-color:#73e1cc;color:#73e1cc}
 @media(max-width:720px){.studio{grid-template-columns:1fr}}
 @media(max-height:650px){#routes{padding:8px}.well{padding:8px}#routes h2{margin:0;font-size:20px}}
+
+.shelf{padding:6px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:9px;background:#121d28}
+.shelf input,.shelf select{min-width:0;max-width:100%}
+#huntArea,#huntInput,#library,#routeName{flex:1 1 155px}
+#mapHint{flex:1 1 200px;color:#85dfd0}
+#storeRoute{color:#82ffdd}
+#routes.wide,#routes.savedLap{width:min(1500px,100%)}
+#routes.wide .studio,#routes.savedLap .studio{grid-template-columns:minmax(245px,1fr) minmax(0,2.4fr)}
+.savedLap #scene,.savedLap .well:first-child p,.savedLap #trace{display:none}
+#trail{cursor:grab}
+@media(max-width:740px){#routes.wide .studio,#routes.savedLap .studio{grid-template-columns:1fr}}
 </style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
@@ -206,6 +217,16 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 </section>
 <section hidden id="routes">
 <div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; LOCAL VIDEO</small><h2>Hunting Routes</h2></div><button id="routeBack">← Dashboard</button></div>
+<div class="routeBar shelf">
+<b>My routes</b><select id="library" aria-label="Saved hunts"><option value="">Saved locally</option></select><button id="restoreRoute">Open</button><button id="removeRoute">Delete</button>
+<input id="routeName" placeholder="Name this lap" maxlength="72" aria-label="Route name"><button id="storeRoute">Save route</button><small id="storageNote" role="status"></small>
+</div>
+<div class="shelf">
+<div class="routeBar"><b>Hunting spot</b><input list="huntList" id="huntInput" placeholder="Search monster, tomb or town" aria-label="Search hunts"><datalist id="huntList"></datalist><select id="huntArea" aria-label="Spawn area"></select>
+<label>Floor <select id="huntZ"></select></label>
+<label>Zoom <select id="pixelScale"><option value="0">Auto</option><option value="0.5">½ px/tile</option><option value="1">1 px/tile</option><option value="2">2 px/tile</option><option value="4">4 px/tile</option><option value="8">8 px/tile</option></select></label></div>
+<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Leave blank for a video-only trace.</small><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div>
+</div>
 <div class="studio">
 <div class="well">
 <div class="routeBar"><label class="loadFilm">Choose video<input id="fileVideo" type="file" accept="video/*"></label><small id="filmName">MP4 or WebM · stays on this device</small></div>
@@ -217,7 +238,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 </div>
 <div class="well">
 <div class="routeBar"><b>Route replay</b><small id="routeStats">Waiting for video</small></div>
-<canvas id="trail" width="720" height="540"></canvas>
+<canvas id="trail" width="1440" height="1080"></canvas>
 <div class="routeBar"><button disabled id="saveTrail">Save PNG</button><button disabled id="saveMovie">Save WebM</button><button disabled id="splitTrail">Split here</button></div>
 <small>Drag the timeline to follow the dot. Gold marks a pause, and a gap means uncertain movement. Split at stairs or teleports to separate sections.</small>
 <div id="segments"></div>

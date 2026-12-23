@@ -113,3 +113,9 @@ Install Windows SDK SignTool on PATH and a publicly trusted code-signing certifi
 From the dashboard, open Hunting Routes, choose a local video and draw a tight rectangle around the scrolling minimap with the character centered. Keep zoom and interface layout fixed. Trace full video samples every 0.4 seconds. Review the timeline and split at floor changes or teleports. Select the start of a manual section to undo the split. Save PNG exports the current section. Save WebM renders all sections at the selected playback speed, without audio or the rest of the screen.
 
 Tracking is relative to the crop. Motion estimates can drift, especially with overlays, quick movement or repetitive terrain. Gaps indicate unreliable matches. The preview retains up to 1,200 automatic map snapshots. Prefer short laps. Export before loading another clip or closing the app. No recording is sent to a server.
+
+### My routes and area matching
+
+Choose a monster, town or tomb and its nearest area and floor before tracing. The matcher searches within 180 tiles of that location on the chosen floor for the first 12 sections. Review the estimated start against the map. For other floors or missed sections, select the section and floor and press Match section. Set start lets you choose the recorded minimap scale in original video pixels per tile and click the first tile manually. Scroll to zoom, drag to pan and use Fit to reframe.
+
+Save route stores the sampled path, section placements and small cropped map snapshots in local IndexedDB. The original video is excluded. Open a saved route in the same app profile to replay or export it. Clearing app data removes the library. Matching uses bundled TibiaMaps floor maps. Estimates between anchors can drift.
