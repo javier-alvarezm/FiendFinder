@@ -167,6 +167,20 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 .savedLap #scene,.savedLap .well:first-child p,.savedLap #trace{display:none}
 #trail{cursor:grab}
 @media(max-width:740px){#routes.wide .studio,#routes.savedLap .studio{grid-template-columns:1fr}}
+
+.motionBar,#packLegend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
+.motionBar button,.well #playFilm{padding:5px 8px;font-size:12px}
+.motionBar label{font-size:12px;color:#adc7d9}
+.motionBar .role{color:var(--role)}
+.role::before{content:'● ';font-size:11px}
+.role[aria-pressed=true]{border-color:var(--role);background:#253645}
+#packLegend span{display:inline-flex;align-items:center;gap:3px;font-size:12px}
+#packLegend img{width:23px;height:23px;image-rendering:pixelated}
+#packLegend{max-height:85px;overflow:auto}
+#lapStatus,#actionNote{color:#83e8d2}
+#playFilm{background:#87e6cf;color:#101d25;font-weight:700}
+#routes.wide .studio,#routes.savedLap .studio{grid-template-columns:minmax(210px,1fr) minmax(0,3fr)}
+@media(max-width:740px){#routes.wide .studio,#routes.savedLap .studio{grid-template-columns:1fr}}
 </style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
@@ -231,14 +245,24 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div class="well">
 <div class="routeBar"><label class="loadFilm">Choose video<input id="fileVideo" type="file" accept="video/*"></label><small id="filmName">MP4 or WebM · stays on this device</small></div>
 <div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
-<div class="routeBar"><button id="playFilm" disabled>Play</button><input id="seekFilm" type="range" min="0" max="1" value="0" step=".01" disabled aria-label="Video position"><small id="clockFilm">0:00</small><select id="speedFilm" aria-label="Speed"><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+
 <p>Pause on a clear frame. Drag a box around just the moving minimap, centered on your character. Keep the zoom fixed and leave out borders and buttons.</p>
 <div class="routeBar"><button disabled id="trace">Trace full video</button><button id="stopTrace" hidden>Stop</button><small id="traceNote" role="status">Select at least 48 × 48 pixels.</small></div>
 <progress id="traceProgress" hidden max="1"></progress>
 </div>
 <div class="well">
 <div class="routeBar"><b>Route replay</b><small id="routeStats">Waiting for video</small></div>
+<div class="routeBar"><button id="playFilm" disabled>Play</button><input id="seekFilm" type="range" min="0" max="1" value="0" step=".01" disabled aria-label="Video position"><small id="clockFilm">0:00</small><select id="speedFilm" aria-label="Speed"><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+<div class="motionBar">
+<button id="drawLap">Draw route</button><button id="undoPoint" hidden>Undo</button>
+<button id="stopLap" title="Return to start">■</button>
+<label><input id="repeatLap" type="checkbox"> Repeat</label>
+<label><input id="showPack" type="checkbox" checked> Simulate mobs</label>
+<small id="lapStatus"></small></div>
+<div class="motionBar" id="roles"><small>Assign to</small></div>
+<div class="motionBar"><button id="floorPrev" title="Previous floor section">↑</button><b id="lapFloor">Floor</b><button id="floorNext" title="Next floor section">↓</button><button id="lessMap">−</button><button id="moreMap">+</button><small id="actionNote"></small></div>
 <canvas id="trail" width="1440" height="1080"></canvas>
+<div id="packLegend"></div><small>Simulated pulls from nearby spawn data · up to 60 visible spawns. Positions and counts are estimates.</small>
 <div class="routeBar"><button disabled id="saveTrail">Save PNG</button><button disabled id="saveMovie">Save WebM</button><button disabled id="splitTrail">Split here</button></div>
 <small>Drag the timeline to follow the dot. Gold marks a pause, and a gap means uncertain movement. Split at stairs or teleports to separate sections.</small>
 <div id="segments"></div>

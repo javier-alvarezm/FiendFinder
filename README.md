@@ -119,3 +119,11 @@ Tracking is relative to the crop. Motion estimates can drift, especially with ov
 Choose a monster, town or tomb and its nearest area and floor before tracing. The matcher searches within 180 tiles of that location on the chosen floor for the first 12 sections. Review the estimated start against the map. For other floors or missed sections, select the section and floor and press Match section. Set start lets you choose the recorded minimap scale in original video pixels per tile and click the first tile manually. Scroll to zoom, drag to pan and use Fit to reframe.
 
 Save route stores the sampled path, section placements and small cropped map snapshots in local IndexedDB. The original video is excluded. Open a saved route in the same app profile to replay or export it. Clearing app data removes the library. Matching uses bundled TibiaMaps floor maps. Estimates between anchors can drift.
+
+### Animated lap replay
+
+Select a hunting spot and use Draw route to mark waypoints, or trace a clip. Hand-drawn movement follows straight lines at four tiles per second. Pause at a point, choose Party, EK, RP, MS, ED or EM and assign Pull, Kite or Stairs. Save route retains these instructions. One arrow follows the shared path. The floor arrows revisit earlier or later mapped sections on different floors.
+
+Repeat restarts at the first detected return near the starting position on the starting floor, or at the end if no return is detected. The heuristic requires at least three seconds, 18 units traveled, an excursion of eight units and a return within 2.5 units. Units are tiles on aligned maps and normalized crop pixels for an unmatched section. Crossing the start mid-hunt may trigger an early lap.
+
+Simulate mobs animates nearby community spawn markers toward the route. It does not detect actual monsters, kills, collisions or player positions in Tibia. Turn it off for a clean path replay.
