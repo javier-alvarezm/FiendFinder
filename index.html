@@ -207,7 +207,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 .livePreview .well:first-child p{order:2}
 .livePreview #scene{flex-shrink:0}
 #trimPanel input{width:96px}#trimPanel label{display:flex;align-items:center;justify-content:space-between;flex:1}#trimPanel{padding:6px;border-block:1px solid #304354}#exactNote,#trimNote{color:#9ae4db}#exactStart{border-color:#63cabb}
-</style>
+#sourceSteps button{flex:1;padding:5px 2px;font-size:12px}#sourceTime{font-variant-numeric:tabular-nums;color:#ace8db}</style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
 <main><div class="map"><canvas></canvas>
@@ -287,12 +287,15 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <small id="obsStatus" role="status">For projector mode choose Windowed Projector (Preview) in OBS first.</small>
 
 <div id="checkPanel" hidden><canvas id="cropSample" width="144" height="144"></canvas><div><button id="checkPosition">Check position</button><small id="positionNote" role="status"></small></div></div>
+<div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
 <div id="trimPanel" hidden>
+<div class="routeBar"><button id="sourcePlay">Play video</button><small id="sourceTime"></small></div>
+<input id="sourceSeek" type="range" aria-label="Full video position" min="0" max="1" step="0.01" value="0" style="width:100%;accent-color:#7fe4d1;cursor:pointer">
+<div class="routeBar" id="sourceSteps"><button data-delta="-5">−5s</button><button data-delta="-0.1">−0.1s</button><button data-delta="0.1">+0.1s</button><button data-delta="5">+5s</button></div>
 <div class="routeBar"><label>Start <input id="clipFrom" placeholder="0:00"></label><button id="markFrom">Use current</button></div>
 <div class="routeBar"><label>Finish <input id="clipTo" placeholder="End"></label><button id="markTo">Use current</button></div>
 <div class="routeBar"><button id="entireVideo">Full video</button><small id="trimNote"></small></div>
 </div>
-<div id="scene"><video muted playsinline id="film"></video><div id="crop"></div><span id="emptyFilm">Choose a hunting lap to begin</span></div>
 
 <p>Pause on a clear frame. Drag a box around just the moving minimap, centered on your character. Keep the zoom fixed and leave out borders and buttons.</p>
 <div class="routeBar"><button disabled id="trace">Trace full video</button><button id="stopTrace" hidden>Stop</button><small id="traceNote" role="status">Select at least 48 × 48 pixels.</small></div>
@@ -301,7 +304,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 </div>
 <div class="well">
 <div class="routeBar"><b>TibiaMaps.io · Route replay</b><small id="routeStats">Waiting for video</small></div>
-<div class="routeBar"><button id="playFilm" disabled>Play</button><input id="seekFilm" type="range" min="0" max="1" value="0" step=".01" disabled aria-label="Video position"><small id="clockFilm">0:00</small><select id="speedFilm" aria-label="Speed"><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
+<div class="routeBar"><button id="playFilm" disabled>Play</button><input id="seekFilm" type="range" min="0" max="1" value="0" step=".01" disabled aria-label="Replay position"><small id="clockFilm">0:00</small><select id="speedFilm" aria-label="Speed"><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div>
 <div class="motionBar">
 <button id="drawLap">Draw route</button><button id="undoPoint" hidden>Undo</button>
 <button id="stopLap" title="Return to start">■</button>

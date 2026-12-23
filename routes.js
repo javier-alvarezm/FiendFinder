@@ -66,15 +66,36 @@ function interval(){
  const a=parseTime($('#clipFrom').value,0),b=parseTime($('#clipTo').value,video.duration)
  return a>=0&&b<=video.duration+.001&&b-a>=.8?[a,Math.min(b,video.duration)]:null
 }
+const sourceSeek=$('#sourceSeek')
+let browsing=false
+function syncSource(){
+ if(saved||stream||!ready())return
+ sourceSeek.max=video.duration
+ sourceSeek.value=video.currentTime
+ $('#sourceTime').textContent=stampTime(video.currentTime)+' / '+stampTime(video.duration)
+ $('#sourcePlay').textContent=video.paused?'Play video':'Pause video'
+}
+function scrub(t){
+ video.pause();browsing=true;video.loop=false
+ video.currentTime=Math.min(video.duration,Math.max(0,t))
+ syncSource()
+}
+sourceSeek.oninput=()=>scrub(+sourceSeek.value)
+for(const b of $('#sourceSteps').querySelectorAll('button'))b.onclick=()=>scrub(video.currentTime+Number(b.dataset.delta))
+$('#sourcePlay').onclick=()=>{
+ if(!video.paused)return video.pause()
+ browsing=true;video.loop=false
+ video.play()
+}
 for(const [id,field] of [['markFrom','clipFrom'],['markTo','clipTo']]){
- $('#'+id).onclick=()=>{$('#'+field).value=stampTime(video.currentTime);controls()}
+ $('#'+id).onclick=()=>{video.pause();syncSource();$('#'+field).value=stampTime(video.currentTime);controls()}
  $('#'+field).oninput=()=>controls()
 }
 $('#entireVideo').onclick=()=>{
  $('#clipFrom').value=$('#clipTo').value=''
  controls()
 }
-function videoTime(){return Math.max(0,video.currentTime-clipStart)}
+function videoTime(){return Math.max(0,Math.min(clipEnd||video.duration,video.currentTime)-clipStart)}
 
 let checkId=0,lastCheck=null,checking=false
 function resetCheck(){
@@ -370,7 +391,8 @@ function restartLap(t){
 }
 function videoTick(){
  if(saved||video.paused||busy)return
- if(clipEnd&&video.currentTime>=clipEnd){
+ if(browsing)paint(videoTime())
+ else if(clipEnd&&video.currentTime>=clipEnd){
   if($('#repeatLap').checked)jump(0)
   else{video.pause();paint(clipEnd-clipStart);return}
  }else if(!restartLap(videoTime()))paint(videoTime())
@@ -1090,6 +1112,7 @@ $('#removeRoute').onclick=protect(async()=>{
 let lapFrame=0
 function pauseRoute(){cancelAnimationFrame(lapFrame);if(!stream)video.pause();playing=false;$('#playFilm').textContent='Play'}
 function jump(t){
+ browsing=false
  if(saved){clock=t;seek.value=t;$('#clockFilm').textContent=time(t);stamp=performance.now()}
  else video.currentTime=clipStart+t
  paint(t)
@@ -1115,6 +1138,7 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ syncSource()
  showExact()
  $('#clearExact').disabled=$('#exactStart').disabled=busy
  $('#trimPanel').hidden=saved||!!stream||!ready()
@@ -1153,6 +1177,7 @@ function controls(){
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
 function reset(){
+ browsing=false
  pickExact=false;clipStart=clipEnd=0;if(!saved&&!stream&&ready())seek.max=video.duration
  $('#floorResult').textContent='Retry unaligned sections on the selected floor only.'
  resetCheck()
@@ -1181,7 +1206,7 @@ video.onloadeddata=()=>{
   controls()
  }
 }
-video.addEventListener('seeked',()=>{if(!saved&&!busy&&!checking)showCrop()})
+video.addEventListener('seeked',()=>{if(!saved&&!busy&&!checking){syncSource();showCrop()}})
 video.onloadedmetadata=()=>{
  $('#clipFrom').value=$('#clipTo').value=''
  scene.style.aspectRatio=video.videoWidth+'/'+video.videoHeight
@@ -1217,6 +1242,7 @@ scene.onpointerup=e=>{
  reset()
 }
 $('#playFilm').onclick=()=>{
+ browsing=false
  endEdit();refresh()
  if(points.length<2&&saved)return
  if(drawing){drawingMode(false);jump(0)}
@@ -1231,15 +1257,15 @@ $('#playFilm').onclick=()=>{
  stamp=performance.now();playing=true;$('#playFilm').textContent='Pause';lapFrame=requestAnimationFrame(tick)
 }
 $('#routeBack').addEventListener('click',pauseRoute)
-video.onplay=()=>{if(stream)return;$('#playFilm').textContent='Pause';cancelAnimationFrame(videoFrame);videoTick()}
+video.onplay=()=>{if(stream)return;syncSource();$('#playFilm').textContent='Pause';cancelAnimationFrame(videoFrame);videoTick()}
 $('#repeatLap').onchange=()=>{if(stream)return;video.loop=$('#repeatLap').checked}
-video.onpause=()=>$('#playFilm').textContent='Play'
+video.onpause=()=>{syncSource();$('#playFilm').textContent='Play'}
 $('#speedFilm').onchange=e=>video.playbackRate=+e.target.value
 seek.oninput=()=>jump(+seek.value)
 video.ontimeupdate=()=>{
  if(saved||stream)return
- seek.value=videoTime()
- $('#clockFilm').textContent=time(video.currentTime)
+ syncSource();seek.value=videoTime()
+ $('#clockFilm').textContent=time(videoTime())
  if(!busy)paint(videoTime())
 }
 function seekFrame(t){
