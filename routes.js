@@ -31,7 +31,125 @@ sample.width=sample.height=96
 const reader=sample.getContext('2d',{willReadFrequently:true})
 let url,box,origin,busy=false,abort=false,groups=[],active=-1,points=[],movieTime=null
 const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-const ready=()=>video.readyState>=1&&Number.isFinite(video.duration)&&video.duration>0
+const ready=()=>video.readyState>=1&&(!!stream||Number.isFinite(video.duration)&&video.duration>0)
+const cropKey='hunt.minimap.v1'
+let stream=null,connecting=false,liveRun=null,cropBefore=null
+function applyBox(rect){
+ if(!rect){crop.hidden=true;box=null;return}
+ const [x,y,w,h]=rect
+ box=[x*video.videoWidth,y*video.videoHeight,w*video.videoWidth,h*video.videoHeight]
+ crop.hidden=false
+ Object.assign(crop.style,{left:100*x+'%',top:100*y+'%',width:100*w+'%',height:100*h+'%'})
+}
+function restoreBox(){
+ let rect
+ try{rect=JSON.parse(localStorage.getItem(cropKey))}catch{}
+ if(!Array.isArray(rect)||rect.length!==4||!rect.every(n=>Number.isFinite(n)&&n>=0&&n<=1)||
+    rect[0]+rect[2]>1.001||rect[1]+rect[3]>1.001||rect[2]*video.videoWidth<24||rect[3]*video.videoHeight<24)rect=null
+ applyBox(rect)
+}
+$('#clearBox').onclick=()=>{
+ if(busy||saved)return
+ try{localStorage.removeItem(cropKey)}catch{}
+ applyBox(null);controls();note.textContent='Draw a new square around the minimap.'
+}
+function capturePoint(state,t){
+ reader.drawImage(video,...box,0,0,96,96)
+ const image=reader.getImageData(0,0,96,96),shift=state.last&&mapShift(state.last,image.data)
+ const prev=points.at(-1)
+ const p={t,x:shift?prev.x+shift.x:0,y:shift?prev.y+shift.y:0,cut:!shift}
+ if(shift&&shift.x===0&&shift.y===0){
+  p.since=prev.since??prev.t
+  p.pause=t-p.since>=2&&prev.t-p.since<2
+ }
+ if(state.frames<1200&&(!state.texture||p.cut||Math.hypot(p.x-state.texture.x,p.y-state.texture.y)>20)){
+  p.image=image;state.texture=p;state.frames++
+ }
+ points.push(p);state.last=image.data
+ return p
+}
+const host=window.chrome?.webview
+function releaseCamera(){
+ if(host)host.postMessage('obs-release')
+}
+function disconnect(message){
+ const running=liveRun
+ if(running){clearTimeout(running.timer);liveRun=null;busy=false}
+ if(stream){
+  const old=stream;stream=null
+  for(const track of old.getTracks())track.stop()
+  video.srcObject=null;video.removeAttribute('src');video.load()
+  releaseCamera();crop.hidden=true;$('#emptyFilm').hidden=false
+  $('#filmName').textContent='OBS disconnected'
+  if(points.length>1){
+   saved=true;$('#routes').classList.add('savedLap')
+   seek.max=points.at(-1).t;regroup();jump(0)
+  }else{box=null;reset()}
+ }
+ controls()
+ if(message)note.textContent=message
+}
+$('#routeBack').addEventListener('click',()=>{if(stream)disconnect('OBS disconnected.')})
+window.addEventListener('pagehide',()=>{if(stream)disconnect()})
+async function connectOBS(){
+ try{
+  if(!navigator.mediaDevices)throw Error('Camera API unavailable.')
+  const inputs=await navigator.mediaDevices.enumerateDevices()
+  const obs=inputs.find(d=>d.kind==='videoinput'&&/^OBS Virtual Camera(?:$|\s*\()/i.test(d.label)&&d.deviceId&&d.deviceId!=='default')
+  if(!obs)throw Error('OBS Virtual Camera unavailable. Start it in OBS and allow camera access for this app. No other camera opened.')
+  if($('#routes').hidden)throw Error('Connection cancelled.')
+  stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:obs.deviceId},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:15}},audio:false})
+  if($('#routes').hidden)throw Error('Connection cancelled.')
+  stream.getVideoTracks()[0].onended=()=>disconnect('OBS feed ended.')
+  drawingMode(false);pauseRoute();saved=false;placing=false;camera=null
+  $('#routes').classList.remove('savedLap');reset();box=null;crop.hidden=true
+  if(url){URL.revokeObjectURL(url);url=null}
+  $('#fileVideo').value='';video.removeAttribute('src');video.srcObject=stream
+  $('#filmName').textContent='LIVE · OBS Virtual Camera'
+  $('#routeName').value=(hunt.value||'OBS')+' · '+new Date().toLocaleString()
+  await video.play()
+ }catch(e){
+  if(stream)disconnect()
+  else releaseCamera()
+  note.textContent=e.message
+ }finally{connecting=false;controls()}
+}
+if(host)host.addEventListener('message',e=>{
+ if(!connecting)return
+ if(e.data==='obs-ready')connectOBS()
+ else if(e.data==='obs-denied'){connecting=false;controls();note.textContent='OBS camera access unavailable.'}
+})
+$('#obs').onclick=()=>{
+ if(stream){disconnect('Disconnected. Save the lap to keep it.');return}
+ if(connecting||busy)return
+ if(points.length&&!confirm('Replace the current replay with OBS? Save your lap first if needed.'))return
+ connecting=true;controls();note.textContent='Looking for OBS Virtual Camera…'
+ if(host)host.postMessage('obs-request')
+ else connectOBS()
+}
+async function liveSample(run){
+ if(run!==liveRun)return
+ try{
+  if(video.readyState>=2){
+   if(video.videoWidth!==run.width||video.videoHeight!==run.height){disconnect('OBS resolution changed. Start a fresh lap.');return}
+   const t=points.length?(performance.now()-run.start)/1000:0
+   if(!points.length)run.start=performance.now()
+   const p=capturePoint(run,t)
+   if(p.cut&&centerSpot()&&run.checked++<12){
+    const match=await locate(p.image,centerSpot(),+level.value)
+    if(liveRun!==run)return
+    p.anchor=match
+   }
+   if(p.cut)regroup()
+   else{groups.at(-1).items.push(p);if(!lapEnd&&points.length%3===0)detectLap()}
+   refresh();$('#clockFilm').textContent=time(t)
+   note.textContent='LIVE · '+time(t)+' · '+points.length+' samples'+(lapEnd?' · Lap detected':'')
+   if(points.length>=9000||run.frames>=1200||groups.length>=120){disconnect('Live limit reached. Review and save your trace.');return}
+  }
+  run.timer=setTimeout(()=>liveSample(run),400)
+ }catch(e){disconnect('Live tracking stopped. '+e.message)}
+}
+
 const point=e=>{
  const r=scene.getBoundingClientRect()
  return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]
@@ -52,7 +170,7 @@ for(const [name,color] of Object.entries(colors)){
 for(const action of ['Pull','Kite','Stairs','Clear']){
  const b=document.createElement('button');b.textContent=action
  b.onclick=()=>{
-  if(busy||!points.length)return
+  if(busy||stream||!points.length)return
   pauseRoute()
   let item=points.findLast(p=>p.t<=viewTime+.001)||points[0]
   const i=points.indexOf(item),after=points[i+1]
@@ -434,7 +552,7 @@ $('#removeRoute').onclick=protect(async()=>{
  }
 })
 let lapFrame=0
-function pauseRoute(){cancelAnimationFrame(lapFrame);video.pause();playing=false;$('#playFilm').textContent='Play'}
+function pauseRoute(){cancelAnimationFrame(lapFrame);if(!stream)video.pause();playing=false;$('#playFilm').textContent='Play'}
 function jump(t){
  if(saved){clock=t;seek.value=t;$('#clockFilm').textContent=time(t);stamp=performance.now()}
  else video.currentTime=t
@@ -461,14 +579,20 @@ $('#restoreRoute').onclick=protect(async()=>{
 protect(()=>library())()
 
 function controls(){
+ $('#obs').textContent=stream?'Disconnect OBS':connecting?'Connecting…':'Connect OBS'
+ $('#obs').disabled=connecting||busy&&!stream
+ $('#clearBox').disabled=busy||saved||!box
+ $('#trace').textContent=stream?'Start live trace':'Trace full video'
+ $('#stopTrace').textContent=liveRun?'Finish lap':'Stop'
+ for(const id of ['restoreRoute','drawLap'])$('#'+id).disabled=busy||connecting||!!stream
  for(const id of ['huntInput','huntArea','huntZ','pixelScale','rematch','placeRoute','mapFit','storeRoute'])$('#'+id).disabled=busy
  $('#storeRoute').disabled=busy||!points.length
  $('#rematch').disabled=$('#placeRoute').disabled=busy||!points.length
- for(const id of ['playFilm','seekFilm','speedFilm'])$('#'+id).disabled=busy||(!saved&&!ready())
- $('#fileVideo').disabled=busy
+ for(const id of ['playFilm','seekFilm','speedFilm'])$('#'+id).disabled=busy||!!stream||(!saved&&!ready())
+ $('#fileVideo').disabled=busy||connecting||!!stream
  $('#trace').disabled=busy||!box||!ready()
  $('#stopTrace').hidden=!busy
- $('#traceProgress').hidden=!busy
+ $('#traceProgress').hidden=!busy||!!liveRun
  $('#splitTrail').disabled=busy||saved||!points.length;$('#saveTrail').disabled=busy||!points.length
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
@@ -488,17 +612,20 @@ $('#fileVideo').onchange=e=>{
  $('#routeName').value=file.name.replace(/\.[^.]+$/,'').slice(0,72);video.src=url;$('#filmName').textContent=file.name
  note.textContent='Loading video…';controls()
 }
-video.onerror=()=>{note.textContent='Cannot decode this file. Try H.264 MP4 or VP9 WebM.';controls()}
+video.onerror=()=>{if(stream){disconnect('OBS stream error.');return}note.textContent='Cannot decode this file. Try H.264 MP4 or VP9 WebM.';controls()}
+video.onresize=()=>{if(!saved&&ready()&&!busy){scene.style.aspectRatio=video.videoWidth+'/'+video.videoHeight;restoreBox();controls()}}
 video.onloadedmetadata=()=>{
  scene.style.aspectRatio=video.videoWidth+'/'+video.videoHeight
- $('#emptyFilm').hidden=true;seek.max=video.duration;seek.value=0
- video.playbackRate=+$('#speedFilm').value
- note.textContent=ready()?'Draw the minimap box on the video.':'Use a recording with a finite duration.'
+ $('#emptyFilm').hidden=true;restoreBox();seek.max=stream?1:video.duration;seek.value=0
+ video.playbackRate=stream?1:+$('#speedFilm').value
+ note.textContent=box?'Saved minimap square restored. Check alignment.':ready()?'Draw the minimap box on the video.':'Use a recording with a finite duration.'
  controls()
 }
 scene.onpointerdown=e=>{
  if(busy||!ready()||e.button!==0)return
- video.pause();scene.setPointerCapture(e.pointerId);origin=point(e)
+ cropBefore=box?[box[0]/video.videoWidth,box[1]/video.videoHeight,box[2]/video.videoWidth,box[3]/video.videoHeight]:null
+ if(!stream)video.pause()
+ scene.setPointerCapture(e.pointerId);origin=point(e)
 }
 scene.onpointermove=e=>{
  if(!origin)return
@@ -506,15 +633,18 @@ scene.onpointermove=e=>{
  crop.hidden=false
  Object.assign(crop.style,{left:100*Math.min(x,u)+'%',top:100*Math.min(y,v)+'%',width:100*Math.abs(x-u)+'%',height:100*Math.abs(y-v)+'%'})
 }
-scene.onpointercancel=()=>{origin=null;crop.hidden=true;box=null;controls()}
+scene.onpointercancel=()=>{origin=null;applyBox(cropBefore);controls()}
 scene.onpointerup=e=>{
  if(!origin)return
  scene.onpointermove(e)
  const [x,y]=point(e),[u,v]=origin,w=video.videoWidth,h=video.videoHeight
  origin=null
  const width=Math.abs(x-u)*w,height=Math.abs(y-v)*h
- box=Math.min(width,height)>=48?[Math.min(x,u)*w,Math.min(y,v)*h,width,height]:null
- note.textContent=box?Math.round(width)+' × '+Math.round(height)+' px · Ready to trace':'Box too small. Select at least 48 × 48 pixels.'
+ if(Math.min(width,height)<48){applyBox(cropBefore);note.textContent='Box too small. Select at least 48 × 48 pixels.';return}
+ const rect=[Math.min(x,u),Math.min(y,v),width/w,height/h]
+ applyBox(rect)
+ try{localStorage.setItem(cropKey,JSON.stringify(rect));note.textContent='Minimap saved · '+Math.round(width)+' × '+Math.round(height)+' px'}
+ catch{note.textContent='Square set for this session only.'}
  reset()
 }
 $('#playFilm').onclick=()=>{
@@ -528,13 +658,13 @@ $('#playFilm').onclick=()=>{
  stamp=performance.now();playing=true;$('#playFilm').textContent='Pause';lapFrame=requestAnimationFrame(tick)
 }
 $('#routeBack').addEventListener('click',pauseRoute)
-video.onplay=()=>{$('#playFilm').textContent='Pause';cancelAnimationFrame(videoFrame);videoTick()}
-$('#repeatLap').onchange=()=>{video.loop=$('#repeatLap').checked}
+video.onplay=()=>{if(stream)return;$('#playFilm').textContent='Pause';cancelAnimationFrame(videoFrame);videoTick()}
+$('#repeatLap').onchange=()=>{if(stream)return;video.loop=$('#repeatLap').checked}
 video.onpause=()=>$('#playFilm').textContent='Play'
 $('#speedFilm').onchange=e=>video.playbackRate=+e.target.value
 seek.oninput=()=>jump(+seek.value)
 video.ontimeupdate=()=>{
- if(saved)return
+ if(saved||stream)return
  seek.value=video.currentTime
  $('#clockFilm').textContent=time(video.currentTime)
  if(!busy)paint(video.currentTime)
@@ -548,26 +678,20 @@ function seekFrame(t){
   video.currentTime=t
  })
 }
-$('#stopTrace').onclick=()=>{abort=true}
+$('#stopTrace').onclick=()=>{if(liveRun)disconnect('OBS stopped. Review and save this lap.');else abort=true}
 $('#trace').onclick=async()=>{
+ if(stream){
+  camera=null;placing=false;reset();busy=true
+  liveRun={frames:0,checked:0,width:video.videoWidth,height:video.videoHeight};controls();liveSample(liveRun);return
+ }
  camera=null;placing=false;video.pause();reset();busy=true;abort=false;controls()
- let last,prev,texture,frames=0
+ const state={frames:0}
  const duration=video.duration
  try{
   for(let i=0;i<Math.ceil(duration*2.5)&&!abort;i++){
    const t=i*.4
    await seekFrame(t)
-   reader.drawImage(video,...box,0,0,96,96)
-   const image=reader.getImageData(0,0,96,96),shift=last&&mapShift(last,image.data)
-   const p={t,x:shift?prev.x+shift.x:0,y:shift?prev.y+shift.y:0,cut:!shift}
-   if(shift&&shift.x===0&&shift.y===0){
-    p.since=prev.since??prev.t
-    p.pause=t-p.since>=2&&prev.t-p.since<2
-   }
-   if(frames<1200&&(!texture||p.cut||Math.hypot(p.x-texture.x,p.y-texture.y)>20)){
-    p.image=image;texture=p;frames++
-   }
-   points.push(p);prev=p;last=image.data
+   capturePoint(state,t)
    $('#traceProgress').value=t/duration
    note.textContent='Tracing '+time(t)+' / '+time(duration)
   }

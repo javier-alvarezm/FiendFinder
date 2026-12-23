@@ -127,3 +127,9 @@ Select a hunting spot and use Draw route to mark waypoints, or trace a clip. Han
 Repeat restarts at the first detected return near the starting position on the starting floor, or at the end if no return is detected. The heuristic requires at least three seconds, 18 units traveled, an excursion of eight units and a return within 2.5 units. Units are tiles on aligned maps and normalized crop pixels for an unmatched section. Crossing the start mid-hunt may trigger an early lap.
 
 Simulate mobs animates nearby community spawn markers toward the route. It does not detect actual monsters, kills, collisions or player positions in Tibia. Turn it off for a clean path replay.
+
+### Live OBS preview
+
+In OBS Studio, set up your scene and start Virtual Camera. In Hunting Routes, choose Connect OBS and approve camera access. The Windows app requests only the device named OBS Virtual Camera, with audio off. No OBS WebSocket, game access or input control is used. Camera visibility depends on Windows and WebView2 permissions. If the feed is black or OBS is missing, use a local recording instead.
+
+Check the preview and drag a tight rectangle around the moving minimap. The square is remembered as a fraction of the video frame and reused for both clips and OBS. Use Reset square if the layout changes. Choose the hunt and floor, then Start live trace. Finish lap disconnects the feed. Save route stores your replay locally, including cropped minimap snapshots. Returning to the dashboard disconnects OBS. The preview ends at 9,000 samples, 1,200 snapshots or 120 sections, whichever comes first.

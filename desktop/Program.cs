@@ -22,7 +22,27 @@ class Program {
     await web.EnsureCoreWebView2Async(env);
     var core=web.CoreWebView2;
     core.Settings.AreHostObjectsAllowed=false;
-    core.Settings.IsWebMessageEnabled=false;
+    core.Settings.IsWebMessageEnabled=true;
+    bool obsAllowed=false;
+    async Task CameraPermission(CoreWebView2PermissionState state){
+     await core.Profile.SetPermissionStateAsync(CoreWebView2PermissionKind.Camera,Page,state);
+     obsAllowed=state==CoreWebView2PermissionState.Allow;
+    }
+    try{await CameraPermission(CoreWebView2PermissionState.Default);}catch(NotImplementedException){}
+    core.WebMessageReceived+=async (_,e)=>{
+     if(e.Source!=Page)return;
+     try{
+      if(e.WebMessageAsJson=="\"obs-release\""){
+       await CameraPermission(CoreWebView2PermissionState.Default);
+      }else if(e.WebMessageAsJson=="\"obs-request\""){
+       if(MessageBox.Show(form,"Allow camera access to find OBS Virtual Camera? Only the OBS video feed will be requested. No microphone.","Connect OBS",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes){
+        core.PostWebMessageAsString("obs-denied");return;
+       }
+       await CameraPermission(CoreWebView2PermissionState.Allow);
+       core.PostWebMessageAsString("obs-ready");
+      }
+     }catch{if(!form.IsDisposed)core.PostWebMessageAsString("obs-denied");}
+    };
     core.Settings.IsStatusBarEnabled=false;
     core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
     core.WebResourceRequested+=(_,e)=>{
@@ -30,7 +50,7 @@ class Program {
     };
     core.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=Page;
     core.NewWindowRequested+=(_,e)=>e.Handled=true;
-    core.PermissionRequested+=(_,e)=>e.State=e.Uri==Page&&e.IsUserInitiated&&e.PermissionKind==CoreWebView2PermissionKind.ClipboardRead?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
+    core.PermissionRequested+=(_,e)=>e.State=e.Uri==Page&&((e.IsUserInitiated&&e.PermissionKind==CoreWebView2PermissionKind.ClipboardRead)||(obsAllowed&&e.PermissionKind==CoreWebView2PermissionKind.Camera))?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
     core.NavigationCompleted+=async (_,e)=>{
      if(!e.IsSuccess){if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)Fail(e.WebErrorStatus.ToString());return;}
      if(!test)return;
