@@ -272,6 +272,59 @@ $('#nextLeg').onclick=()=>{
  $('#targetLeg').click();focus.hunt=null;render()
 }
 
+const spawnImages=new Map()
+let spawnMarkers=[],spawnFrame=0
+function spawnImage(name){
+ const key=portraits[name]?name:'?'
+ if(!spawnImages.has(key)){
+  const sprite=new Image()
+  sprite.onload=()=>{
+   if(!spawnFrame&&$('#points').checked)spawnFrame=requestAnimationFrame(()=>{spawnFrame=0;draw()})
+  }
+  sprite.onerror=()=>{sprite.onerror=null;if(key!=='?')sprite.src=portraits['?']}
+  spawnImages.set(key,sprite)
+  sprite.src=portraits[key]
+ }
+ return spawnImages.get(key)
+}
+function drawSpawns(text){
+ spawnMarkers=[]
+ c.removeAttribute('title')
+ if(!$('#points').checked)return
+ const size=Math.min(32,Math.round(22+scale)),cells=new Map()
+ for(const entry of filtered()){
+  if(focus&&focus.name!==entry.name)continue
+  for(const [x,y,f] of entry.spots){
+   const [i,j]=screen(x,y)
+   if(i<0||j<0||i>c.width||j>c.height)continue
+   const key=Math.floor(x*scale/size)+','+Math.floor(y*scale/size)
+   if(!cells.has(key))cells.set(key,{x:i,y:j,name:entry.name,count:0,names:new Set(),radius:size/2})
+   const marker=cells.get(key)
+   marker.names.add(entry.name+' (Z'+f+')')
+   marker.count++
+  }
+ }
+ spawnMarkers=Array.from(cells.values())
+ for(const m of spawnMarkers){
+  const sprite=spawnImage(m.name)
+  if(sprite.complete&&sprite.naturalWidth){
+   const ratio=size/Math.max(sprite.naturalWidth,sprite.naturalHeight)
+   const w=Math.round(sprite.naturalWidth*ratio),h=Math.round(sprite.naturalHeight*ratio)
+   g.drawImage(sprite,Math.round(m.x-w/2),Math.round(m.y-h/2),w,h)
+  }
+  if(m.count>1)text(m.count,m.x+size*.35,m.y+size*.5,'#77ffe1')
+ }
+}
+function spawnHover(e){
+ const names=new Set()
+ for(const m of spawnMarkers){
+  if(Math.abs(m.x-e.offsetX)<=m.radius&&Math.abs(m.y-e.offsetY)<=m.radius)
+   for(const name of m.names)names.add(name)
+ }
+ const title=Array.from(names).join('\n')
+ if(c.title!==title)c.title=title
+}
+
 function draw(){
  g.setTransform(1,0,0,1,0,0);g.fillStyle='#0c1622';g.fillRect(0,0,c.width,c.height)
  g.imageSmoothingEnabled=false
@@ -287,11 +340,7 @@ function draw(){
  g.restore()
  }
  const text=(s,x,y,color)=>{g.font='bold 12px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#09111e';g.strokeText(s,x,y);g.fillStyle=color;g.fillText(s,x,y)}
- if($('#points').checked){
- g.fillStyle='#55ffdf';for(const entry of filtered())for(const [x,y,f] of entry.spots){
- if(focus&&focus.name!==entry.name)continue
- const [i,j]=screen(x,y),w=scale>3?5:3;g.fillRect(i-w/2,j-w/2,w,w)
- }}
+ drawSpawns(text)
  if($('#labels').checked&&z===7)for(const [name,p] of Object.entries(towns))text(name,...screen(...p),'#fff0c3')
  drawBearing(text)
  clues.forEach((r,i)=>{let [x,y]=screen(r.x,r.y);g.beginPath();g.arc(x,y,11,0,7);g.fillStyle='#ffbd54';g.fill();text(i+1,x,y+4,'white')})
@@ -458,6 +507,7 @@ c.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,e.offsetX,e.offsetY)}
 const tile=e=>[Math.round(cx+(e.offsetX-c.width/2)/scale),Math.round(cy+(e.offsetY-c.height/2)/scale)]
 c.onpointerdown=e=>{if(e.button!==0)return;c.setPointerCapture(e.pointerId);drag=[e.offsetX,e.offsetY,cx,cy]}
 c.onpointermove=e=>{
+ if(!drag)spawnHover(e)
  if(drag){cx=drag[2]-(e.offsetX-drag[0])/scale;cy=drag[3]-(e.offsetY-drag[1])/scale;draw()}
  $('#coords').textContent=tile(e).join(' / ')+' · Z'+z
 }
