@@ -34,7 +34,7 @@ const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const ready=()=>video.readyState>=1&&(!!stream||Number.isFinite(video.duration)&&video.duration>0)
 let exact=null,pickExact=false,clipStart=0,clipEnd=0
 function showExact(){
- $('#exactStart').textContent=pickExact?'Cancel pick':'Pick exact start'
+ $('#exactStart').textContent=pickExact?'Cancel pick':'Start on a specific tile'
  $('#clearExact').hidden=!exact
  $('#exactNote').textContent=exact?'Next trace starts at '+exact.join(', ')+' · '+(+$('#pixelScale').value||'⅔ (720p assumption)')+' px/tile':'Optional · lock the first tile of an OBS or video trace.'
 }
@@ -47,7 +47,7 @@ $('#exactStart').onclick=()=>{
  if(!centerSpot()){hunt.value='Thais';hunt.oninput()}
  if(points.length)camera=null
  picking=placing=pickExact=on
- $('#nearStart').textContent='Pick nearby tile'
+ $('#nearStart').textContent='Set search center'
  if(!on)camera=null
  showExact();refresh()
 }
@@ -318,7 +318,7 @@ async function liveSample(run){
     p.anchor=match
    }
    sampleTeam(p,run)
-   if(p.cut)regroup()
+   if(p.cut){regroup();controls()}
    else{groups.at(-1).items.push(p);if(points.length%10===0)groups.at(-1).zoneMobs=null;if(!lapEnd&&points.length%3===0)detectLap()}
    refresh();$('#clockFilm').textContent=time(t)
    note.textContent='LIVE · '+time(t)+' · '+points.length+' samples'+(lapEnd?' · Lap detected':'')
@@ -761,6 +761,7 @@ function changeTimeline(time){
  regroup();controls();jump(Math.min(+seek.max,Math.max(0,time)))
 }
 function editTool(isIcon){
+ cityPreview=false;closeReview()
  selectBrush('')
  if(isIcon)mode.value=''
  else kind.value=''
@@ -801,7 +802,7 @@ $('#deleteSection').onclick=()=>{
 }
 function editTile(e){
  const first=selected()
- if(!first?.anchor||busy||placing)return
+ if(!first?.anchor||busy||placing||cityPreview)return
  const a=first.anchor,path=groups[active].items,v=dragMap.v,[dx,dy]=cursor(e)
  const x=Math.round(v.x+dx/v.k),y=Math.round(v.y+dy/v.k)
  const pos={x:first.x+(x-a.x)/a.sx,y:first.y+(y-a.y)/a.sy}
@@ -902,7 +903,13 @@ for(const name of ['Issavi West · Goanna','Cobra Assassin','Cobra Scout','Asura
 for(const menu of [cityMenu,ideas])menu.onchange=()=>{
  if(!menu.value)return
  hunt.value=menu.value;hunt.oninput();menu.value=''
- if(points.length)hint.textContent='Area chosen. Use Set start to realign or Draw route to start a new lap.'
+ if(menu===cityMenu){
+  level.value=7;$('#lapFloor').textContent='Z7'
+  pauseRoute();cityPreview=!!points.length;camera=null;controls();refresh()
+  hint.textContent='City center · Z7. Select a section or press Play to return to your route.'
+  return
+ }
+ if(points.length)hint.textContent='Area chosen. Use Place manually to realign or Draw route to start a new lap.'
 }
 let picking=false
 function customArea(value){
@@ -923,14 +930,15 @@ $('#nearStart').onclick=()=>{
  pauseRoute();endEdit();drawingMode(false)
  if(!centerSpot()){hunt.value='Thais';hunt.oninput()}
  picking=!picking;placing=picking;camera=null
- $('#nearStart').textContent=picking?'Cancel pick':'Pick nearby tile'
+ $('#nearStart').textContent=picking?'Cancel pick':'Set search center'
  refresh()
 }
 function centerSpot(){return area.value?area.value.replace(/^pin:/,'').split(',').map(Number):null}
 function chooseSpot(){
+ cityPreview=false
  clearExact()
  resetCheck()
- picking=false;$('#nearStart').textContent='Pick nearby tile'
+ picking=false;$('#nearStart').textContent='Set search center'
  if(placing){placing=false;refresh()}
  const pos=centerSpot()
  if(pos)level.value=pos[2]
@@ -958,7 +966,7 @@ hunt.oninput=()=>{
 }
 area.onchange=chooseSpot
 $('#pixelScale').onchange=()=>{showExact();resetCheck();controls();refresh()}
-level.onchange=()=>{if(exact&&!pickExact)clearExact();resetCheck();controls();if(!points.length)paint(0);else if(mode.value==='floor'||placing)refresh()}
+level.onchange=()=>{if(exact&&!pickExact)clearExact();resetCheck();controls();if(!points.length||cityPreview)paint(0);else if(mode.value==='floor'||placing)refresh()}
 function fitView(x,y,z,k){
  const im=mapImage(z)
  pen.fillStyle='#09111c';pen.fillRect(0,0,720,540)
@@ -976,11 +984,12 @@ function preview(){
   const x=360+(dot.x-v.x)*v.k,y=270+(dot.y-v.y)*v.k
   ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fillStyle='#6effe3';ctx.fill();ctx.strokeStyle='#071521';ctx.lineWidth=4;ctx.stroke()
  }
+ $('#lapFloor').textContent='Z'+(lastCheck?.z??level.value)
  $('#routeStats').textContent=lastCheck?'Snapshot · Z'+lastCheck.z:'Area preview · Z'+level.value
  return true
 }
 // Compare terrain at two resolutions. OBS downscaling blends several tiles into one pixel.
-async function locate(frame,origin,z,source=box,auto=false){
+async function locate(frame,origin,z,source=box,auto=false,strictFloor=false){
  if(!origin||!frame)return null
  const src=frame.data,ranked=[]
  const scales=!auto&&+$('#pixelScale').value?[+$('#pixelScale').value]:[2/3,4/3,1,2,4,8,.5]
@@ -989,7 +998,7 @@ async function locate(frame,origin,z,source=box,auto=false){
  const g=cv.getContext('2d',{willReadFrequently:true})
  const small=document.createElement('canvas');small.width=small.height=size/2
  const blur=small.getContext('2d',{willReadFrequently:true})
- const floors=[z,z+1,z-1].filter(n=>n>=0&&n<16)
+ const floors=strictFloor?[z]:[z,z+1,z-1].filter(n=>n>=0&&n<16)
  const samples=[]
  for(let y=7;y<90;y+=4)for(let x=7;x<90;x+=4){
   if(Math.abs(x-48)<7&&Math.abs(y-48)<7)continue
@@ -1052,10 +1061,10 @@ async function locate(frame,origin,z,source=box,auto=false){
 
 // Recover an unaligned saved section without requiring a nearby town.
 // Use several snapshots so empty underground areas cannot win on black pixels alone.
-async function searchFloor(group,z){
+async function searchFloor(group,z,valid=null){
  const first=group.items[0],images=group.items.filter(p=>p.image)
  if(!images.length)return null
- const frames=[...new Set([images[0],images[1],images[Math.floor(images.length/2)],images.at(-1)])]
+ const frames=[...new Set([images[0],images[1],images[Math.floor(images.length/2)],images.at(-1)].filter(Boolean))]
  const im=mapImage(z);await im.decode()
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
  const g=canvas.getContext('2d',{willReadFrequently:true})
@@ -1069,8 +1078,8 @@ async function searchFloor(group,z){
  const scales=fixed?[fixed]:[2/3,1,4/3,2,.5,4,8,1.5,.75,3]
  const results=[]
  for(const [index,scale] of scales.entries()){
-  if(abort)return null
-  $('#traceProgress').value=index/scales.length
+  if(valid ? !valid() : abort)return null
+  if(!valid)$('#traceProgress').value=index/scales.length
   const sx=box[2]/96/scale,sy=box[3]/96/scale
   if(Math.min(sx,sy)<.12||Math.max(sx,sy)>3)continue
   const pixels=sx>=.85?blurred:raw
@@ -1106,7 +1115,7 @@ async function searchFloor(group,z){
   const best=[]
   let limit=94
   for(let y=0;y<H;y+=3){
-   if(y%480===0){await new Promise(r=>setTimeout(r,0));if(abort)return null}
+   if(y%480===0){await new Promise(r=>setTimeout(r,0));if(valid?!valid():abort)return null}
    for(let x=0;x<W;x+=3){
     const e=score(x,y,sparse,limit)
     if(e>=limit)continue
@@ -1148,7 +1157,7 @@ $('#wholeFloor').onclick=async()=>{
    if(abort)break
    if(match){group.items[0].anchor=match;count++}
   }
-  report.textContent=(abort?'Stopped · ':'')+count+' / '+missing.length+' placed on Z'+floor+'. '+(count?'Review and save the route.':'Use Set start to place the first tile manually.')
+  report.textContent=(abort?'Stopped · ':'')+count+' / '+missing.length+' placed on Z'+floor+'. '+(count?'Review and save the route.':'Use Place manually to place the first tile manually.')
   logEvent('Whole-floor search · '+count+' of '+missing.length+' sections matched')
  }catch{report.textContent='Could not load the selected map.'}
  finally{
@@ -1223,7 +1232,7 @@ function worldLayer(group){
 }
 function refresh(){groups[active]?.button.classList.remove("active");active=-1;paint(viewTime)}
 function selected(){return groups[active]?.items[0]}
-$('#mapFit').onclick=()=>{camera=null;refresh()}
+$('#mapFit').onclick=()=>{cityPreview=false;camera=null;refresh()}
 const expand=$('#expandRoute'),floorPicker=level.parentElement
 const homeRow=expand.parentElement,levelRow=floorPicker.parentElement
 $('#expandRoute').onclick=e=>{
@@ -1233,18 +1242,100 @@ $('#expandRoute').onclick=e=>{
  e.target.textContent=wide?'Exit large map':'Large map'
  window.scrollTo(0,0)
 }
-$('#rematch').onclick=async()=>{
- const p=selected()
- if(!p||busy||!centerSpot()||drawing)return
- pauseRoute();busy=true;abort=false;controls();hint.textContent='Checking area…'
- try{
-  const match=await matchGroup(groups[active])
-  if(match){p.anchor=match;camera=null;regroup();refresh();note.textContent=summaryText()}
-  else hint.textContent='No confident match. Check the area and floor or use Set start.'
- }finally{busy=false;controls()}
+let review=null,cityPreview=false
+const retryFloor=$('#retryFloor')
+for(let z=0;z<=15;z++)retryFloor.add(new Option('Z'+z,z))
+function closeReview(){
+ review=null;$('#review').hidden=true;$('#useMatch').hidden=true
 }
+function previewMatch(canvas,img){
+ const pen=canvas.getContext('2d')
+ pen.fillStyle='#09111c';pen.fillRect(0,0,96,96)
+ if(img)pen.putImageData(img,0,0)
+}
+function reviewFrames(group){
+ const frames=group.items.filter(p=>p.image)
+ const list=[frames[0],frames.at(-1),frames[Math.floor(frames.length/2)],...frames]
+ if(liveRun?.last&&group===groups.at(-1)&&group.items.at(-1)===points.at(-1)){
+  list.unshift({...group.items.at(-1),image:new ImageData(liveRun.last,96,96)})
+ }
+ return [...new Set(list.filter(Boolean))]
+}
+function reviewSection(group){
+ if(!group||busy&&!liveRun)return
+ if(!liveRun){
+  pauseRoute();endEdit();drawingMode(false);cityPreview=placing=picking=pickExact=false;camera=null
+  jump(group.start);refresh()
+ }
+ const first=group.items[0]
+ retryFloor.value=first.anchor?.z??level.value
+ review={first,frames:reviewFrames(group),index:0}
+ $('#review').hidden=false
+ $('#reviewTitle').textContent='Section '+(groups.indexOf(group)+1)+' · '+time(group.start)
+ $('#review').scrollIntoView({block:'nearest'})
+ checkSection()
+}
+async function checkSection(){
+ const session=review
+ if(!session)return
+ const group=groups.find(g=>g.items[0]===session.first)
+ if(!group)return closeReview()
+ if(liveRun&&group===groups.at(-1))session.frames=reviewFrames(group)
+ const id=session.request=(session.request||0)+1
+ const valid=()=>session===review&&session.request===id
+ const status=$('#verdict'),first=session.first,z=+retryFloor.value
+ session.match=null;$('#useMatch').hidden=true;$('#retry').disabled=false
+ previewMatch($('#candidate'))
+ const frames=session.frames
+ if(!frames.length){
+  previewMatch($('#observed'));status.textContent='No snapshot for this section. Use Place manually to set the first tile.'
+  $('#retry').disabled=true;return
+ }
+ $('#retry').disabled=true
+ try{
+  const origin=centerSpot()||[first.anchor?.x||towns.Thais[0],first.anchor?.y||towns.Thais[1]]
+  const attempts=Math.min(3,frames.length)
+  for(let i=0;i<=attempts;i++){
+   const wide=i===attempts
+   const p=wide?frames[0]:frames[session.index++%frames.length]
+   previewMatch($('#observed'),p.image)
+   status.textContent='Checking '+time(p.t)+' on Z'+z+' near '+origin.slice(0,2).join(', ')+'…'
+   if(wide)status.textContent='Checking the full Z'+z+' map using multiple snapshots…'
+   const m=wide?await searchFloor(group.items.some(a=>a.image)?group:{items:[first,p]},z,valid):await locate(p.image,origin,z,box,false,true)
+   if(!valid())return
+   if(!m)continue
+   const im=mapImage(m.z);await im.decode()
+   if(!valid())return
+   const pen=$('#candidate').getContext('2d')
+   const dx=(p.x-first.x)*m.sx,dy=(p.y-first.y)*m.sy
+   session.match=wide?m:{...m,x:m.x-dx,y:m.y-dy}
+   pen.drawImage(im,session.match.x+dx-X-48*m.sx,session.match.y+dy-Y-48*m.sy,96*m.sx,96*m.sy,0,0,96,96)
+   status.textContent='Frame '+time(p.t)+' · Estimated start '+Math.round(session.match.x)+', '+Math.round(session.match.y)+' · Z'+m.z+'. Compare the terrain before applying.'
+   $('#useMatch').hidden=false
+   return
+  }
+  status.textContent='No clear match. Try another floor, change the nearby area or use Place manually.'
+ }catch{if(valid())status.textContent='Could not read the snapshot or map. Try again.'}
+ finally{if(valid())$('#retry').disabled=false}
+}
+$('#retry').onclick=checkSection
+retryFloor.onchange=()=>{if(review){review.index=0;checkSection()}}
+$('#dismiss').onclick=closeReview
+$('#useMatch').onclick=()=>{
+ if(!review?.match||busy&&!liveRun)return
+ const group=groups.find(g=>g.items[0]===review.first)
+ if(!group)return closeReview()
+ if(!liveRun)checkpoint(true)
+ review.first.anchor=review.match
+ const number=groups.indexOf(group)+1
+ closeReview();camera=null;regroup();refresh()
+ $('#missingCount').textContent='Applied to section '+number+' only. Save route to keep it.'
+}
+
+$('#rematch').onclick=()=>reviewSection(groups[active])
 $('#placeRoute').onclick=()=>{
- picking=false;$('#nearStart').textContent='Pick nearby tile'
+ cityPreview=false;closeReview()
+ picking=false;$('#nearStart').textContent='Set search center'
  endEdit()
  if(placing){placing=false;camera=null;refresh();return}
  if(!selected()||!centerSpot()||busy||drawing)return
@@ -1256,7 +1347,7 @@ $('#placeRoute').onclick=()=>{
 trail.style.touchAction='none'
 function view(){
  const p=centerSpot()
- return camera||((placing||!points.length)&&p?{x:p[0],y:p[1],k:2}:selected()?.anchor?currentView:null)
+ return camera||((placing||cityPreview||!points.length)&&p?{x:p[0],y:p[1],k:2}:selected()?.anchor?currentView:null)
 }
 function cursor(e){const r=trail.getBoundingClientRect();return [(e.clientX-r.left)*720/r.width-360,(e.clientY-r.top)*540/r.height-270]}
 trail.onwheel=e=>{
@@ -1295,7 +1386,7 @@ trail.onpointerup=e=>{
    camera={x:exact[0],y:exact[1],k:v.k};showExact();refresh();return
   }
   customArea('pin:'+ [Math.round(v.x+dx/v.k),Math.round(v.y+dy/v.k),+level.value].join(','))
-  dragMap=null;picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
+  dragMap=null;picking=false;placing=false;$('#nearStart').textContent='Set search center'
   chooseSpot();refresh();$('#spotNote').textContent='Search near '+centerSpot().join(', ');return
  }
  if((mode.value||kind.value)&&dragMap&&!dragMap.moved&&!placing){editTile(e);dragMap=null;return}
@@ -1348,6 +1439,7 @@ $('#removeRoute').onclick=protect(async()=>{
 let lapFrame=0
 function pauseRoute(){cancelAnimationFrame(lapFrame);if(!stream)video.pause();playing=false;$('#playFilm').textContent='Play'}
 function jump(t){
+ cityPreview=false
  browsing=false
  if(saved){clock=t;seek.value=t;$('#clockFilm').textContent=time(t);stamp=performance.now()}
  else video.currentTime=clipStart+t
@@ -1404,7 +1496,7 @@ function controls(){
  for(const id of ['restoreRoute','drawLap'])$('#'+id).disabled=busy||connecting||!!stream
  for(const id of ['huntInput','huntArea','huntZ','pixelScale','rematch','placeRoute','mapFit','storeRoute'])$('#'+id).disabled=busy
  $('#storeRoute').disabled=busy||!points.length
- $('#rematch').disabled=$('#placeRoute').disabled=busy||!points.length
+ $('#rematch').disabled=(busy&&!liveRun)||!points.length;$('#placeRoute').disabled=busy||!points.length
  for(const id of ['playFilm','seekFilm','speedFilm'])$('#'+id).disabled=busy||!!stream||(!saved&&!ready())
  $('#fileVideo').disabled=busy||connecting||!!stream
  $('#trace').disabled=checking||busy||!box||!ready()||(!stream&&!range)
@@ -1414,11 +1506,12 @@ function controls(){
  $('#saveMovie').disabled=busy||!points.length||!window.MediaRecorder||!trail.captureStream
 }
 function reset(){
+ closeReview();cityPreview=false;$("#missingCount").textContent=""
  browsing=false
  pickExact=false;clipStart=clipEnd=0;if(!saved&&!stream&&ready())seek.max=video.duration
- $('#floorResult').textContent='Retry unaligned sections on the selected floor only.'
+ $('#floorResult').textContent=''
  resetCheck()
- picking=false;placing=false;$('#nearStart').textContent='Pick nearby tile'
+ picking=false;placing=false;$('#nearStart').textContent='Set search center'
  endEdit();historyEdits=[]
  lapEnd=0;pack=[];lastLegend="";$("#lapStatus").textContent="";$("#packLegend").replaceChildren()
  points=[];groups=[];active=-1;$('#segments').replaceChildren()
@@ -1479,6 +1572,7 @@ scene.onpointerup=e=>{
  reset()
 }
 $('#playFilm').onclick=()=>{
+ cityPreview=false;closeReview()
  browsing=false
  endEdit();refresh()
  if(points.length<2&&saved)return
@@ -1554,17 +1648,28 @@ $('#trace').onclick=async()=>{
  finally{busy=false;controls();paint(videoTime())}
 }
 function regroup(){
+ closeReview();cityPreview=false
  groups=[];active=-1
  const list=$('#segments');list.replaceChildren()
  for(const p of points){
   if(p.cut){
    const button=document.createElement('button')
-   button.textContent=(groups.length+1)+' · '+time(p.t)+(p.anchor?' · Z'+p.anchor.z:' · Align')
-   button.onclick=()=>{if(!busy){pauseRoute();drawingMode(false);endEdit();camera=null;jump(p.t);refresh()}}
-   list.append(button);groups.push({start:p.t,items:[],button})
+   const group={start:p.t,items:[],button},row=document.createElement('div')
+   row.className='segmentRow'
+   button.textContent=(groups.length+1)+' · '+time(p.t)+(p.anchor?' · Z'+p.anchor.z:' · Unmatched')
+   button.onclick=()=>{if(!busy){closeReview();cityPreview=placing=picking=false;pauseRoute();drawingMode(false);endEdit();camera=null;jump(p.t);refresh()}}
+   row.append(button)
+   if(!p.anchor){
+    const retry=document.createElement('button')
+    retry.className='retryOne';retry.textContent='Recheck'
+    retry.setAttribute('aria-label','Recheck section '+(groups.length+1))
+    retry.onclick=()=>reviewSection(group);row.append(retry)
+   }
+   list.append(row);groups.push(group)
   }
   groups.at(-1).items.push(p)
  }
+ $('#missingCount').textContent=groups.length?groups.filter(g=>g.items[0].anchor).length+' of '+groups.length+' sections mapped':''
  detectLap()
 }
 $('#splitTrail').onclick=()=>{
@@ -1623,7 +1728,7 @@ function paint(t){
  viewTime=t
  ctx.fillStyle='#09111c';ctx.fillRect(0,0,720,540)
  ctx.font='bold 20px system-ui';ctx.fillStyle='#bed1e1'
- if(!groups.length||placing){
+ if(!groups.length||placing||cityPreview){
   if(placing)hint.textContent=pickExact?'Click your exact starting tile on Z'+level.value+'. Scroll to zoom.':picking?'Click near the start to center the search. Drag to pan.':'Click the first tile of this section. Scroll to zoom and drag to pan.'
   if(preview())return
   ctx.fillText('Your minimap trail will appear here',185,275)
@@ -1664,7 +1769,7 @@ function paint(t){
  ctx.fillStyle='#061323aa';ctx.fillRect(0,0,720,38);ctx.fillStyle='white';ctx.fillText(label,18,28);ctx.fillText(time(t),630,28)
  $('#routeStats').textContent=label
  const first=path[0]
- hint.textContent=first.anchor?(first.anchor.manual?'Placed':'Estimated')+' · '+world(live,first).map(Math.round).join(', ')+' · Z'+first.anchor.z+' · Scroll to zoom, drag to pan':'Unaligned path · Select an area and floor, then Match section or Set start.'
+ hint.textContent=first.anchor?(first.anchor.manual?'Placed':'Estimated')+' · '+world(live,first).map(Math.round).join(', ')+' · Z'+first.anchor.z+' · Scroll to zoom, drag to pan':'Unaligned path · Select an area and floor, then Recheck or Place manually.'
 
 }
 function download(blob,name){

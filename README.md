@@ -166,3 +166,9 @@ Team accepts names per vocation before a hunt. Map tools use the role selected a
 This edition uses a separate FiendFinderLive WebView2 profile and produces FiendFinder-Live executables. In Hunting Routes, open Team, enter names and choose your own vocation. Connect OBS for the primary source. With your teammates' permission, use Add Discord POV for up to four separate pop-out windows. Select a different vocation and mark the minimap for each, then start the main trace. No audio is requested. Disconnecting the main feed or leaving the page releases team streams.
 
 Saved points include estimated teammate coordinates when matched. Teammate images are processed in memory only. Player names are supplied manually. Matching requires a visible centered minimap near the leader's location and may fail for compressed, covered, differently scaled or delayed views. A gap indicates a missing position. Only teammates on the displayed floor appear. This preview has not been tested with a real team. Check the game rules before using live features.
+
+### Recheck one section (Live)
+
+Choose Recheck next to an unmatched section, or Recheck selected for an existing placement. Choose the actual floor in the comparison card. Recheck tries the selected area and then the entire chosen floor, comparing saved minimap snapshots against TibiaMaps.io. Inspect the preview and choose Apply match to change only that section. Close leaves the original placement intact. During a live trace, the current section can also use a recent frame. Missing snapshots, ambiguous terrain and incorrect crop scales may still require Place manually. Save the route to retain changes.
+
+City, boat and carpet jumps open the surface (Z7). Check the boarding floor in the hint. Select your actual casting floor before adding a reading. The recheck floor is independent of the city preview.

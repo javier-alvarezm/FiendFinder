@@ -417,8 +417,8 @@ for(const name of [...Object.keys(towns),'Femor Hills'].sort()){
  button.title=name+' · '+({city:'Center',boat:'Boat',carpet:'Magic carpet'})[kind]+' · '+p.join(', ')
  button.setAttribute('aria-label',button.title)
  button.onclick=()=>{
- openJump(false);[cx,cy]=p;floor(p[2]??7);scale=kind==='city'?2:5;setPin(cx,cy)
- say(button.title+' · Approximate position. Adjust your tile if needed.')
+ openJump(false);[cx,cy]=p;floor(7);scale=kind==='city'?2:5;setPin(cx,cy)
+ say(button.title+' · Viewing surface Z7. Select the actual floor before adding a reading.')
  }
  row.append(button)
  }

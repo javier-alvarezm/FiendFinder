@@ -213,6 +213,15 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 #mapTools{position:sticky;top:0;z-index:2;background:#131e29;padding:4px}
 #brushHint{display:block;margin-bottom:5px}
 .teamVideo{position:relative;touch-action:none;cursor:crosshair;user-select:none}.teamVideo video{display:block;width:100%;pointer-events:none}.teamVideo span{position:absolute;outline:2px solid #6fffd5;pointer-events:none}.teamFeed{border-top:1px solid #344658;margin-top:8px;padding-top:6px}#routes.livePreview #partySetup{order:1}
+#segments{display:grid;grid-template-columns:1fr;max-height:153px}
+.segmentRow{display:flex;gap:5px}.segmentRow button:first-child{flex:1;text-align:left}
+#segments .retryOne,#useMatch{color:#0e2530;background:#80e1ca;font-weight:700}
+#review{border:1px solid #397771;background:#0d1c25;border-radius:9px;padding:9px;margin:8px 0}
+#compare{display:flex;gap:10px;margin:8px 0;font-size:12px;text-align:center;color:#b9cecf}
+#compare div{flex:1;min-width:0}
+#compare canvas{height:auto;cursor:default;image-rendering:pixelated;border-radius:4px}
+#review button,#review select{padding:5px;font-size:12px}
+#editPane summary{cursor:pointer;color:#9ec3da;margin:6px 0}
 </style>
 <div id="finderPage"><header><div class="row"><svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ffd479"><circle cx="16" cy="16" r="13"/><path d="M22 5 18 18 5 24 14 14Z" fill="#ffd479"/><path d="M16 0v6m0 20v6M0 16h6m20 0h6"/></svg><h1>Fiend Finder</h1></div><small>TIBIATRACKER &nbsp; / &nbsp; MANUAL MODE</small><small style="color:#77e4c8">● &nbsp; Offline · No game access</small></header>
 <nav><button id="home" aria-label="Dashboard" title="Dashboard"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"/></svg><span>Dashboard</span></button><button id="paste">Paste</button><input id="message" autocomplete="off" placeholder="Paste an exiva moe res message…" aria-label="Spell message"><button id="add" title="Add reading (Enter)" aria-label="Add reading">+</button><button id="clear" title="Reset all readings"><svg width="16" height="17" viewBox="0 0 16 18" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M1 4h14M5 4V1h6v3M3 4l1 12h8l1-12M6 7v6m4-6v6"/></svg> Reset</button></nav>
@@ -268,12 +277,12 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <input id="routeName" placeholder="Name this lap" maxlength="72" aria-label="Route name"><button id="storeRoute">Save route</button><small id="storageNote" role="status"></small>
 </div>
 <div class="shelf">
-<div class="routeBar"><button id="exactStart">Pick exact start</button><button id="clearExact" hidden>Clear start</button><small id="exactNote"></small></div>
-<details id="advanced"><summary>Area, zoom and matching options</summary><div class="routeBar"><button id="nearStart">Pick nearby tile</button><button id="goanna">Issavi West · Goanna</button><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
+<div class="routeBar"><button id="exactStart">Start on a specific tile</button><button id="clearExact" hidden>Clear start</button><small id="exactNote"></small></div>
+<details id="advanced"><summary>Choose an area and floor</summary><div class="routeBar"><button id="nearStart">Set search center</button><button id="goanna">Issavi West · Goanna</button><select id="routeCity" aria-label="Jump to city"><option value="">Jump to city</option></select><select id="ideas" aria-label="Suggested hunts"><option value="">Suggested hunts</option></select><small id="spotNote">Suggestions use recorded spawn clusters.</small></div>
 <div class="routeBar"><b>Hunting spot</b><input list="huntList" id="huntInput" placeholder="Search monster, tomb or town" aria-label="Search hunts"><datalist id="huntList"></datalist><select id="huntArea" aria-label="Spawn area"></select>
 <label>Floor <select id="huntZ"></select></label>
 <label>Zoom <select id="pixelScale"><option value="0">Auto</option><option value="0.6666666666666666">⅔ px/tile</option><option value="0.5">½ px/tile</option><option value="1">1 px/tile</option><option value="2">2 px/tile</option><option value="4">4 px/tile</option><option value="8">8 px/tile</option></select></label></div>
-<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="matchMissing">Match missing</button><button id="rematch">Match section</button><button id="placeRoute">Set start</button><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div></details>
+<div class="routeBar"><small id="mapHint">Choose an area to match the minimap. Pan and zoom to draw manually.</small><button id="mapFit">Fit</button><button id="expandRoute">Large map</button></div></details>
 </div>
 <div class="studio">
 <div class="well"><details id="partySetup"><summary>Team · player names</summary><div id="roster"></div>
@@ -281,9 +290,15 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div class="routeBar"><button id="addPOV">Add Discord POV</button><button id="stopTeam">Stop team</button></div>
 <small id="teamStatus">With permission, select one Discord pop-out window per teammate. Video only. Keep its size fixed.</small><div id="feeds"></div></details><div id="editPane">
 <div class="eyebrow">SECTION EDITOR</div>
-<div id="segments"></div>
-<div class="routeBar"><button id="wholeFloor">Search whole floor</button><button id="stopFloor" hidden>Stop</button></div>
-<small id="floorResult" role="status">Retry unaligned sections on the selected floor only.</small>
+<small id="missingCount"></small><div id="segments"></div><div id="review" hidden>
+<b id="reviewTitle"></b>
+<div id="compare"><div><canvas width="96" height="96" id="observed"></canvas>Minimap</div><div><canvas width="96" height="96" id="candidate"></canvas>TibiaMaps.io</div></div>
+<small id="verdict" role="status"></small>
+<div class="routeBar"><label>Floor <select id="retryFloor"></select></label><button id="retry">Recheck</button><button id="useMatch" hidden>Apply match</button><button id="dismiss">Close</button></div>
+</div>
+<div class="routeBar"><button id="placeRoute">Place manually</button><button id="rematch">Recheck selected</button></div>
+<details><summary>Batch matching</summary><div class="routeBar"><button id="matchMissing">Match all nearby</button><button id="wholeFloor">Search whole floor</button><button id="stopFloor" hidden>Stop</button></div>
+<small id="floorResult" role="status">Retry unaligned sections on the selected floor only.</small></details>
 <div class="routeBar"><select id="editMode" aria-label="Edit route"><option value="">Pan map</option><option value="extend">Extend section</option><option value="insert">Insert turn</option><option value="move">Move waypoint</option><option value="remove">Remove waypoint</option><option value="floor">Add next floor</option></select><button id="undoEdit">Undo edit</button></div>
 <div class="routeBar"><button id="deleteSection">Delete section</button><button id="doneEdit">Done</button></div>
 <div class="eyebrow">MAP ICONS</div>
