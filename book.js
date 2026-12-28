@@ -61,6 +61,9 @@ function bookRender(){
   const item=bookData[name]
   return (!group||family===group)&&name.toLowerCase().includes(term)&&(!state||state===(item?item.stage===3?'done':'started':'blank'))
  })
+ const sort=$('#bookSort').value
+ const value=([name,family,d])=>sort==='stage'?(bookData[name]?.stage??-1):sort==='kills'?(bookData[name]?.kills??-1):d
+ if(sort!=='name')rows.sort((a,b)=>sort==='class'?a[1].localeCompare(b[1])||((a[6]??Infinity)-(b[6]??Infinity)):sort==='reverse'?b[0].localeCompare(a[0]):value(b)-value(a))
  $('#bookResults').textContent=rows.length+' creatures'
  for(const [name,family,d,first,second,target] of rows){
   const card=document.createElement('article'),title=document.createElement('b'),info=document.createElement('small')
@@ -81,7 +84,7 @@ function bookRender(){
    if(bookSave(data)){
     kills.value=data[name]?.kills??''
     card.classList.toggle('complete',data[name]?.stage===3)
-    if(state)bookRender()
+    if(state||['stage','kills'].includes($('#bookSort').value))bookRender()
    }
   }
   stage.onchange=()=>commit(true);kills.onchange=()=>commit(false)
@@ -89,7 +92,7 @@ function bookRender(){
   card.append(portrait(name),title,info,stage,kills);grid.append(card)
  }
 }
-for(const id of ['bookFind','bookClass','bookState'])$('#'+id).oninput=bookRender
+for(const id of ['bookFind','bookClass','bookState','bookSort'])$('#'+id).oninput=bookRender
 $('#mapBook').onclick=$('#openBook').onclick=e=>{
  bookReturn=e.currentTarget.id==='mapBook'
  page('book');bookRender()
@@ -122,7 +125,7 @@ function stopBook(){
  bookVideo.srcObject?.getTracks().forEach(t=>t.stop())
  bookVideo.srcObject=null;bookSource?.close?.();bookSource=null
  $('#bookResolution').textContent='';preview.hidden=true;$('#bookCam').textContent='Connect OBS'
- $('#bookReview').replaceChildren();bookStagesRead=null
+ $('#bookReview').replaceChildren();finishSweep()
 }
 addEventListener('pagehide',stopBook)
 function bookFrame(){
@@ -150,13 +153,13 @@ function showBook(source){
  preview.hidden=false;resetBookRect()
  try{const saved=JSON.parse(localStorage.getItem('book.crop.'+preview.width+'x'+preview.height));if(saved)bookRect=saved}catch{}
  bookStatus('');checkBookHeader()
- if(source===bookVideo)bookDetectTimer=setInterval(checkBookHeader,1500)
+ if(source===bookVideo)bookDetectTimer=setInterval(()=>{if(!sweep)checkBookHeader()},1500)
  if(source===bookVideo)bookTimer=setInterval(bookFrame,250)
 }
-$('#bookDefault').onclick=()=>{if(!bookSource)return;manualBook();resetBookRect();rememberBookRect()}
+$('#bookDefault').onclick=()=>{if(sweep||!bookSource)return;manualBook();resetBookRect();rememberBookRect()}
 function rememberBookRect(){try{localStorage.setItem('book.crop.'+preview.width+'x'+preview.height,JSON.stringify(bookRect))}catch{}}
 const bookPoint=e=>[e.offsetX*preview.width/preview.clientWidth,e.offsetY*preview.height/preview.clientHeight]
-preview.onpointerdown=e=>{preview.setPointerCapture(e.pointerId);bookDrag=bookPoint(e)}
+preview.onpointerdown=e=>{if(sweep)return;preview.setPointerCapture(e.pointerId);bookDrag=bookPoint(e)}
 preview.onpointermove=e=>{
  if(!bookDrag)return
  const [a,b]=bookDrag,[x,y]=bookPoint(e)
@@ -182,7 +185,7 @@ async function openBookCamera(){
   bookVideo.srcObject=stream
   stream.getVideoTracks()[0].onended=()=>{if(session===bookSession){stopBook();bookStatus('OBS ended.')}}
   await bookVideo.play()
-  if(session===bookSession){showBook(bookVideo);bookPending=false;$('#bookCam').textContent='Disconnect OBS'}
+  if(session===bookSession){showBook(bookVideo);bookPending=false;$('#bookCam').textContent='Disconnect OBS';if(sweepWanted)startSweep()}
  }catch(e){if(session===bookSession){stopBook();bookStatus('OBS unavailable. '+e.message)}}
 }
 $('#bookCam').onclick=()=>{
@@ -193,13 +196,15 @@ $('#bookCam').onclick=()=>{
 bookHost?.addEventListener('message',async e=>{
  if(e.data==='book-ready'){if(bookPending)openBookCamera();else bookHost.postMessage('obs-release')}
  if(e.data==='book-denied'){stopBook();bookStatus('Camera permission unavailable.')}
- if(e.data==='book-error'){bookStagesRead=null;bookStatus('Windows OCR unavailable. Check installed OCR languages.')}
+ if(e.data==='book-error'){bookStagesRead=null;if(sweep)stopBook();bookStatus('Windows OCR unavailable. Check installed OCR languages.')}
  if(typeof e.data==='string'&&e.data.startsWith('book-result:')&&bookStagesRead){
   const scan=bookStagesRead,names=JSON.parse(e.data.slice(12))
-  const order=bookPageOrder(names)
-  const page=order.length?order:await bookVisualOrder(scan.colors)
+  const order=bookPageOrder(names,!!scan.run)
+  const page=order.length?order:await bookVisualOrder(scan.colors,!!scan.run)
   if(bookStagesRead!==scan)return
-  bookReview(names,scan.stages,page);bookStagesRead=null
+  bookStagesRead=null
+  if(scan.run)processSweep(scan,names,order,page)
+  else if(scan.session===bookSession)bookReview(names,scan.stages,page)
  }
 })
 function bookReadGrid(){
@@ -251,15 +256,15 @@ $('#bookScan').onclick=()=>{
  if(bookStagesRead)return
  if(!bookManual){checkBookHeader();if(bookKind!=='grid')return}
  const {stages,colors,png}=bookReadGrid()
- bookStagesRead={stages,colors};bookStatus('Reading names locally…')
+ bookStagesRead={stages,colors,session:bookSession};bookStatus('Reading names locally…')
  $('#bookReview').replaceChildren()
  bookHost.postMessage('book-read:'+png)
 }
 const bookClean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
-function bookGuess(raw){
+function bookGuess(raw,all=false){
  const key=bookClean(raw)
  if(!key||key==='unknown')return ''
- const names=bookRows.filter(r=>!$('#bookClass').value||r[1]===$('#bookClass').value).map(r=>r[0])
+ const names=bookRows.filter(r=>all||!$('#bookClass').value||r[1]===$('#bookClass').value).map(r=>r[0])
  const exact=names.find(n=>bookClean(n)===key)
  if(exact&&!raw.includes('..'))return exact
  if(key.length<5)return ''
@@ -269,17 +274,17 @@ function bookGuess(raw){
  })
  return possible.length===1?possible[0]:''
 }
-function bookReview(names,stages,order=bookPageOrder(names)){
+function bookReview(names,stages,order=bookPageOrder(names),review=false){
  const box=$('#bookReview'),items=[]
  box.replaceChildren()
  names.forEach((raw,i)=>{
-  if(!raw.trim()&&stages[i]<0)return
+  if(!review&&!raw.trim()&&stages[i]<0)return
   const row=document.createElement('div'),name=document.createElement('input'),stage=bookStages(stages[i]),apply=document.createElement('input')
   row.className='bar';name.setAttribute('list','bookNames');name.placeholder='Choose name'
   const guess=bookGuess(raw),expected=order[i]?.[0]
   const inferred=expected&&expected!==guess&&stages[i]>=0&&(!guess||bookClean(expected).startsWith(bookClean(guess)))
-  name.value=inferred?expected:guess;apply.type='checkbox'
-  apply.checked=!inferred&&!!name.value&&stages[i]>=0&&bookClean(name.value)===bookClean(raw)&&!raw.includes('..')&&names.filter(n=>bookClean(n)===bookClean(raw)).length===1
+  name.value=review?expected:inferred?expected:guess;apply.type='checkbox'
+  apply.checked=!review&&!inferred&&!!name.value&&stages[i]>=0&&bookClean(name.value)===bookClean(raw)&&!raw.includes('..')&&names.filter(n=>bookClean(n)===bookClean(raw)).length===1
   name.oninput=stage.onchange=()=>{apply.checked=true}
   row.append(apply,inferred?'Suggested · ':'','#'+(i+1)+' · '+(raw.trim()||'Unreadable'),name,stage)
   box.append(row);items.push({apply,name,stage})
@@ -300,10 +305,10 @@ function bookReview(names,stages,order=bookPageOrder(names)){
  }
  box.append(save);bookStatus('Review names and stages. Check truncated names, especially Scouts. A changed stage replaces the saved count.')
 }
-function bookPageOrder(names){
+function bookPageOrder(names,all=false){
  const votes=new Map()
  names.forEach((raw,i)=>{
-  const name=bookGuess(raw)
+  const name=bookGuess(raw,all)
   const row=bookIndex.get(name.toLowerCase())
   if(!row?.[6]||bookClean(name)!==bookClean(raw))return
   const group=bookRows.filter(r=>r[1]===row[1]&&r[6]).sort((a,b)=>a[6]-b[6])
@@ -392,7 +397,7 @@ function checkBookHeader(){
   grid:'Bestiary grid detected. Check alignment and scan this page.',
   missing:'Looking for the Bestiary header. Show the full menu bar or drag around the 5 × 3 creature grid.'
  })[bookKind]
- $('#bookScan').disabled=bookKind!=='grid'
+ $('#bookScan').disabled=!!sweep||bookKind!=='grid'
  bookFrame()
 }
 $('#bookDetect').onclick=()=>{
@@ -400,6 +405,7 @@ $('#bookDetect').onclick=()=>{
  bookManual=false;checkBookHeader()
 }
 function manualBook(){
+ if(sweep)return
  bookManual=true;bookKind='manual'
  $('#bookHint').textContent='Manual grid · Drag to adjust or use Detect Bestiary to resume automatic alignment.'
  $('#bookScan').disabled=false
@@ -418,12 +424,12 @@ function bookColors(p){
  return total>180?bins.map(v=>v/total):null
 }
 const bookPalette=new Map()
-async function bookVisualOrder(colors){
+async function bookVisualOrder(colors,all=false){
  const groups=new Map(),canvas=document.createElement('canvas')
  canvas.width=canvas.height=48
  const ctx=canvas.getContext('2d',{willReadFrequently:true})
  for(const row of bookRows){
-  if(!row[6]||($('#bookClass').value&&row[1]!==$('#bookClass').value))continue
+  if(!row[6]||(!all&&$('#bookClass').value&&row[1]!==$('#bookClass').value))continue
   if(!groups.has(row[1]))groups.set(row[1],[])
   groups.get(row[1]).push(row)
   const name=row[0]
@@ -453,4 +459,99 @@ async function bookVisualOrder(colors){
  }
  const [a,b]=ranks.sort((a,b)=>b.score-a.score)
  return a?.hits>=4&&a.score>(b?.score||0)+1.4?a.page:[]
+}
+
+let sweep=null,sweepTimer,sweepWanted=false
+const sweepLabel=t=>$('#sweepInfo').textContent=t
+function sweepSummary(run,msg){
+ sweepLabel(msg+' · '+run.pages.size+(run.pages.size===1?' page · ':' pages · ')+run.saved.size+' saved · '+run.review.size+' to review')
+}
+function finishSweep(){
+ clearInterval(sweepTimer)
+ sweepWanted=false
+ $('#sweep').textContent='Start continuous scan'
+ $('#bookCam').disabled=false;$('#bookShot').disabled=false
+ $('#bookScan').disabled=false
+ if(!sweep)return
+ const run=sweep
+ sweep=null
+ sweepSummary(run,'Finished')
+ if(run.review.size){
+  const entries=[...run.review.values()]
+  bookReview(entries.map(r=>r.raw),entries.map(r=>r.stage),entries.map(r=>[r.name]),true)
+ }
+ bookRender()
+}
+function startSweep(){
+ sweepWanted=false
+ $('#bookReview').replaceChildren()
+ $('#bookCam').disabled=true;$('#bookShot').disabled=true
+ $('#bookScan').disabled=true
+ $('#sweep').textContent='Finish scan'
+ bookManual=false
+ sweep={saved:new Set(),review:new Map(),pages:new Set(),previous:'',last:''}
+ sweepSummary(sweep,'Open a creature page')
+ sweepTimer=setInterval(sweepTick,480)
+ sweepTick()
+}
+$('#sweep').onclick=()=>{
+ if(sweep||sweepWanted){stopBook();return}
+ if(!bookHost)return bookStatus('Use the Live EXE for Windows OCR.')
+ if(bookPending)return
+ if(bookSource===bookVideo){startSweep();return}
+ $('#bookCam').click()
+ if(bookPending){sweepWanted=true;$('#sweep').textContent='Cancel scan'}
+}
+function sweepTick(){
+ if(!sweep||bookStagesRead||bookDrag||bookVideo.readyState<2)return
+ checkBookHeader()
+ if(bookKind!=='grid'){
+  sweep.previous='';sweep.last=''
+  sweepSummary(sweep,'Waiting for a creature page')
+  return
+ }
+ const {stages,colors,png}=bookReadGrid()
+ if(!stages.some(v=>v>=0)){sweep.previous='';sweepSummary(sweep,'No stages detected · Check the grid');return}
+ if(png===sweep.last&&sweep.lastStages===stages.join())return
+ bookStagesRead={stages,colors,png,run:sweep}
+ bookHost.postMessage('book-read:'+png)
+}
+function processSweep(scan,names,order,page){
+ const run=scan.run
+ if(!run||run!==sweep)return
+ const {stages,colors}=scan
+ const key=JSON.stringify([names.map(bookClean),stages,page[0]?.[0]])
+ if(run.previous!==key){
+  run.previous=key
+  sweepSummary(run,'Hold this page briefly')
+  return
+ }
+ run.last=scan.png;run.lastStages=stages.join()
+ if(run.pages.has(key)){sweepSummary(run,'Already scanned · Next page');return}
+ const data={...bookData},saved=[],pending=[]
+ names.forEach((raw,i)=>{
+  const stage=stages[i],word=bookClean(raw)
+  if(word==='unknown'||(!word&&stage<0))return
+  const guess=bookGuess(raw,true),expected=page[i]?.[0]
+  const name=expected||guess
+  const exact=guess&&word===bookClean(guess)&&!raw.includes('..')&&names.filter(t=>bookClean(t)===word).length===1
+  const aligned=order.length&&expected&&(!guess||expected===guess||bookClean(expected).startsWith(bookClean(guess)))
+  const confirmed=expected&&colors[i]&&bookPalette.get(expected)
+  const overlap=confirmed?colors[i].reduce((s,v,j)=>s+Math.min(v,confirmed[j]),0):0
+  const reliable=(exact&&(!expected||expected===guess))||(aligned&&guess===expected&&word.length>=5)||
+   (aligned&&word.length>=5&&bookClean(expected).startsWith(word))||(!order.length&&expected&&overlap>.72&&!guess)
+  const prior=data[name]
+  if(name&&stage>=0&&reliable&&(!prior||stage===prior.stage||(stage>prior.stage&&prior.kills==null))){
+   if(!prior||stage>prior.stage){data[name]={stage};saved.push(name)}
+   run.review.delete(name)
+  }else if(!name||!prior||stage!==prior.stage){
+   pending.push({name:name||'',raw,stage,i})
+  }
+ })
+ if(saved.length&&!bookSave(data)){run.last='';return}
+ run.pages.add(key)
+ for(const name of saved)run.saved.add(name)
+ for(const r of pending)run.review.set(r.name||key+'-'+r.i,r)
+ sweepSummary(run,'Page captured · Next page')
+ if(saved.length&&!$('#bookGrid').contains(document.activeElement))bookRender()
 }
