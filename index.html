@@ -284,7 +284,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <details><summary>Scan a Bestiary page · OBS Virtual Camera or screenshot</summary>
 <p>Open a creature page in the Cyclopedia. Keep the Bestiary heading and menu icons visible for automatic alignment. To adjust manually, drag around all 5 × 3 slots including empty ones. Scan each page and review names before saving. Windows OCR runs locally in the Live app.</p>
 <div class="bar"><button id="bookCam">Connect OBS</button><input id="bookShot" type="file" accept="image/png,image/jpeg"><button id="bookDetect">Detect Bestiary</button><button id="bookDefault">Center manually</button><button id="bookScan">Scan page</button></div>
-<p id="bookHint" style="color:#83e7d2"></p><video muted playsinline hidden id="bookVideo" style="display:none"></video><canvas id="bookPreview" hidden></canvas>
+<small id="bookResolution"></small><p id="bookHint" style="color:#83e7d2"></p><video muted playsinline hidden id="bookVideo" style="display:none"></video><canvas id="bookPreview" hidden></canvas>
 <div id="bookReview"></div>
 </details>
 <p id="bookStatus" role="status"></p>

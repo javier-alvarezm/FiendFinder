@@ -121,7 +121,7 @@ function stopBook(){
  bookPending=false
  bookVideo.srcObject?.getTracks().forEach(t=>t.stop())
  bookVideo.srcObject=null;bookSource?.close?.();bookSource=null
- preview.hidden=true;$('#bookCam').textContent='Connect OBS'
+ $('#bookResolution').textContent='';preview.hidden=true;$('#bookCam').textContent='Connect OBS'
  $('#bookReview').replaceChildren();bookStagesRead=null
 }
 addEventListener('pagehide',stopBook)
@@ -129,7 +129,13 @@ function bookFrame(){
  if(!bookSource)return
  const g=preview.getContext('2d')
  g.drawImage(bookSource,0,0,preview.width,preview.height)
- if(bookKind==='menu'||bookKind==='detail'||bookKind==='missing')return
+ const visible=bookKind==='grid'||bookKind==='manual'
+ const resolution=(bookSource===bookVideo?'OBS':'Image')+' · '+preview.width+' × '+preview.height
+ const size=visible?' · Grid '+Math.round(bookRect[2])+' × '+Math.round(bookRect[3]):''
+ const tip=bookSource===bookVideo&&visible&&bookRect[2]<530?' · Small text. Try 1080p output or enlarge the game source in OBS.':''
+ const label=resolution+size+tip
+ if($('#bookResolution').textContent!==label)$('#bookResolution').textContent=label
+ if(!visible)return
  const [x,y,w,h]=bookRect
  g.strokeStyle='#6fffe2';g.lineWidth=2
  for(let i=0;i<15;i++)g.strokeRect(x+i%5*w/5,y+Math.floor(i/5)*h/3,w/5,h/3)
