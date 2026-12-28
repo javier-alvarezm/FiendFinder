@@ -131,14 +131,19 @@ $('#bookImport').onchange=async e=>{
 }
 const bookHost=window.chrome?.webview,bookVideo=$('#bookVideo'),preview=$('#bookPreview')
 let bookSource,bookRect,bookDrag,bookTimer,bookPending=false,bookStagesRead,bookSession=0
+const bookFeed=()=>$('#bookFeed').value
+$('#bookFeed').onchange=()=>{
+ $('#discordHelp').hidden=bookFeed()!=='Discord'
+ $('#bookCam').textContent='Connect '+bookFeed()
+}
 function stopBook(){
  bookSession++;clearInterval(bookTimer);clearInterval(bookDetectTimer)
  bookManual=false;bookKind='';bookDrag=null;$('#bookHint').textContent='';$('#bookScan').disabled=false
- if(bookSource===bookVideo||bookPending)bookHost?.postMessage('obs-release')
+ if(bookFeed()==='OBS'&&(bookSource===bookVideo||bookPending))bookHost?.postMessage('obs-release')
  bookPending=false
  bookVideo.srcObject?.getTracks().forEach(t=>t.stop())
  bookVideo.srcObject=null;bookSource?.close?.();bookSource=null
- $('#bookResolution').textContent='';preview.hidden=true;$('#bookCam').textContent='Connect OBS'
+ $('#bookResolution').textContent='';preview.hidden=true;$('#bookFeed').disabled=false;$('#bookCam').textContent='Connect '+bookFeed()
  $('#bookReview').replaceChildren();finishSweep()
 }
 addEventListener('pagehide',stopBook)
@@ -147,9 +152,9 @@ function bookFrame(){
  const g=preview.getContext('2d')
  g.drawImage(bookSource,0,0,preview.width,preview.height)
  const visible=bookKind==='grid'||bookKind==='manual'
- const resolution=(bookSource===bookVideo?'OBS':'Image')+' · '+preview.width+' × '+preview.height
+ const resolution=(bookSource===bookVideo?bookFeed():'Image')+' · '+preview.width+' × '+preview.height
  const size=visible?' · Grid '+Math.round(bookRect[2])+' × '+Math.round(bookRect[3]):''
- const tip=bookSource===bookVideo&&visible&&bookRect[2]<530?' · Small text. Try 1080p output or enlarge the game source in OBS.':''
+ const tip=bookSource===bookVideo&&visible&&bookRect[2]<530?' · Small text. Maximize the source or try a 1080p stream.':''
  const label=resolution+size+tip
  if($('#bookResolution').textContent!==label)$('#bookResolution').textContent=label
  if(!visible)return
@@ -187,6 +192,35 @@ $('#bookShot').onchange=async e=>{
  try{const bitmap=await createImageBitmap(file);if(session===bookSession)showBook(bitmap);else bitmap.close()}
  catch{bookStatus('Cannot open image.')}
 }
+bookVideo.onresize=()=>{
+ if(bookSource!==bookVideo||!bookVideo.videoWidth)return
+ preview.width=bookVideo.videoWidth;preview.height=bookVideo.videoHeight
+ bookManual=false;checkBookHeader()
+}
+async function openBookDiscord(){
+ const session=bookSession
+ let stream
+ try{
+  if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Window sharing unavailable.')
+  stream=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'window',frameRate:{ideal:5}},audio:false,monitorTypeSurfaces:'exclude'})
+  if(session!==bookSession)throw Error('Cancelled.')
+  const track=stream.getVideoTracks()[0],label=track?.label?.trim()||''
+  const generic=!label||/^(window|ventana|janela)(?:$|[: #_-])/i.test(label)
+  if(track?.getSettings().displaySurface!=='window'||(!/discord/i.test(label)&&(!generic||/tibia|fiend.?finder/i.test(label))))throw Error('Select the Discord pop-out window only.')
+  if(!confirm('Is this the Discord pop-out you have permission to scan? Captured progress will be saved to your local Bestiary.'))throw Error('Cancelled.')
+  await playBookFeed(stream,session)
+ }catch(e){
+  stream?.getTracks().forEach(t=>t.stop())
+  if(session===bookSession){stopBook();bookStatus('Discord · '+e.message)}
+ }
+}
+async function playBookFeed(stream,session){
+ if(session!==bookSession){stream.getTracks().forEach(t=>t.stop());return}
+ bookVideo.srcObject=stream
+ stream.getVideoTracks()[0].onended=()=>{if(session===bookSession){stopBook();bookStatus(bookFeed()+' ended.')}}
+ await bookVideo.play()
+ if(session===bookSession){showBook(bookVideo);bookPending=false;$('#bookCam').textContent='Disconnect '+bookFeed();if(sweepWanted)startSweep()}
+}
 async function openBookCamera(){
  const session=bookSession
  try{
@@ -195,21 +229,19 @@ async function openBookCamera(){
   if(!obs)throw Error('Start OBS Virtual Camera and check camera permissions.')
   if(session!==bookSession)return
   const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:obs.deviceId},width:{ideal:1920},height:{ideal:1080}},audio:false})
-  if(session!==bookSession){stream.getTracks().forEach(t=>t.stop());return}
-  bookVideo.srcObject=stream
-  stream.getVideoTracks()[0].onended=()=>{if(session===bookSession){stopBook();bookStatus('OBS ended.')}}
-  await bookVideo.play()
-  if(session===bookSession){showBook(bookVideo);bookPending=false;$('#bookCam').textContent='Disconnect OBS';if(sweepWanted)startSweep()}
+  await playBookFeed(stream,session)
  }catch(e){if(session===bookSession){stopBook();bookStatus('OBS unavailable. '+e.message)}}
 }
 $('#bookCam').onclick=()=>{
  if(bookSource===bookVideo||bookPending){stopBook();bookStatus('Disconnected.');return}
  if(!bookHost)return bookStatus('Use the Live EXE for Windows OCR.')
- stopBook();bookPending=true;$('#bookCam').textContent='Cancel';bookStatus('Waiting for OBS approval…');bookHost.postMessage('book-request')
+ stopBook();bookPending=true;$('#bookFeed').disabled=true;$('#bookCam').textContent='Cancel'
+ if(bookFeed()==='Discord'){bookStatus('Select the Discord pop-out window.');openBookDiscord();return}
+ bookStatus('Waiting for OBS approval…');bookHost.postMessage('book-request')
 }
 bookHost?.addEventListener('message',async e=>{
- if(e.data==='book-ready'){if(bookPending)openBookCamera();else bookHost.postMessage('obs-release')}
- if(e.data==='book-denied'){stopBook();bookStatus('Camera permission unavailable.')}
+ if(e.data==='book-ready'){if(bookPending&&bookFeed()==='OBS')openBookCamera();else bookHost.postMessage('obs-release')}
+ if(e.data==='book-denied'&&bookFeed()==='OBS'){stopBook();bookStatus('Camera permission unavailable.')}
  if(e.data==='book-error'){bookStagesRead=null;if(sweep)stopBook();bookStatus('Windows OCR unavailable. Check installed OCR languages.')}
  if(typeof e.data==='string'&&e.data.startsWith('book-result:')&&bookStagesRead){
   const scan=bookStagesRead,names=JSON.parse(e.data.slice(12))
@@ -266,7 +298,7 @@ function bookReadGrid(){
 }
 $('#bookScan').onclick=()=>{
  if(!bookHost)return bookStatus('Use the Live EXE for Windows OCR.')
- if(!bookSource)return bookStatus('Connect OBS or select a screenshot first.')
+ if(!bookSource)return bookStatus('Connect a feed or select a screenshot first.')
  if(bookStagesRead)return
  if(!bookManual){checkBookHeader();if(bookKind!=='grid')return}
  const {stages,colors,png}=bookReadGrid()
@@ -391,7 +423,7 @@ function locateBook(source){
  }
  if(!best)return null
  const {x,y,fraction}=best
- const k=[.5,2/3,.75,1,1.25,1.5,2].find(s=>Math.abs(s-best.k)<.015)||best.k
+ const k=[.5,2/3,.75,1,1.25,1.5,2].find(s=>Math.abs(s-best.k)<(s===1?.026:.015))||best.k
  const parchment=(r,g,b)=>r>130&&r>b+14&&r>g&&g>b
  let cards=0
  for(let i=0;i<15;i++)if(fraction(-212+i%5*132,50+Math.floor(i/5)*125,60,60,parchment)>.32)cards++
@@ -415,7 +447,7 @@ function checkBookHeader(){
  bookFrame()
 }
 $('#bookDetect').onclick=()=>{
- if(!bookSource)return bookStatus('Connect OBS or select an image first.')
+ if(!bookSource)return bookStatus('Connect a feed or select an image first.')
  bookManual=false;checkBookHeader()
 }
 function manualBook(){
