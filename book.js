@@ -1,6 +1,12 @@
 const bookKey='ff.bestiary.v1',bookIndex=new Map(bestiaryCatalog.map(row=>[row[0].toLowerCase(),row]))
 for(const [name,d] of species)if(!bookIndex.has(name.toLowerCase()))bookIndex.set(name.toLowerCase(),[name,'Other spawns',d])
 const bookRows=[...bookIndex.values()].sort((a,b)=>a[0].localeCompare(b[0]))
+// The Cyclopedia displays 15 classes on page one and six on page two.
+const bookClasses=['Amphibic','Aquatic','Bird','Construct','Demon','Dragon','Elemental','Extra Dimensional','Fey','Giant','Human','Humanoid','Inkborn','Lycanthrope','Magical',
+ 'Mammal','Plant','Reptile','Slime','Undead','Vermin','Other spawns']
+const bookSequence=new Map(bookClasses.map(group=>[group,bookRows.filter(r=>r[1]===group)
+ .sort((a,b)=>(a[6]??Infinity)-(b[6]??Infinity))]))
+const bookPositions=new Map([...bookSequence.values()].flat().map((row,i)=>[row,i]))
 const bookName=n=>bookIndex.get(n.toLowerCase())?.[0]||n
 const bookDifficulty=(name,d)=>bookIndex.get(name.toLowerCase())?.[2]??d
 const bookStatus=t=>$('#bookStatus').textContent=t
@@ -46,7 +52,7 @@ try{
  bookMode(localStorage.getItem(bookKey+'.mode')||'partial')
 }catch{bookStatus('Could not read local progress.')}
 bookTotals()
-for(const group of [...new Set(bookRows.map(r=>r[1]))].sort())$('#bookClass').add(new Option(group,group))
+for(const group of bookClasses)$('#bookClass').add(new Option(group+' · '+bookSequence.get(group).length,group))
 for(const [name] of bookRows)$('#bookNames').append(new Option(name,name))
 function bookStages(value){
  const el=document.createElement('select')
@@ -63,12 +69,20 @@ function bookRender(){
  })
  const sort=$('#bookSort').value
  const value=([name,family,d])=>sort==='stage'?(bookData[name]?.stage??-1):sort==='kills'?(bookData[name]?.kills??-1):d
- if(sort!=='name')rows.sort((a,b)=>sort==='class'?a[1].localeCompare(b[1])||((a[6]??Infinity)-(b[6]??Infinity)):sort==='reverse'?b[0].localeCompare(a[0]):value(b)-value(a))
+ if(sort!=='name')rows.sort((a,b)=>sort==='class'?bookPositions.get(a)-bookPositions.get(b):sort==='reverse'?b[0].localeCompare(a[0]):value(b)-value(a))
  $('#bookResults').textContent=rows.length+' creatures'
- for(const [name,family,d,first,second,target] of rows){
+ let lastGroup
+ for(const [name,family,d,first,second,target,id] of rows){
+  if(sort==='class'&&family!==lastGroup){
+   const heading=document.createElement('h3')
+   heading.style.cssText='grid-column:1/-1;margin:14px 0 0;color:#83e7d2'
+   const groupRows=bookSequence.get(family)
+   heading.textContent=family+' · '+groupRows.filter(r=>bookData[r[0]]?.stage===3).length+' / '+groupRows.length+' complete'
+   grid.append(heading);lastGroup=family
+  }
   const card=document.createElement('article'),title=document.createElement('b'),info=document.createElement('small')
   const item=bookData[name],stage=bookStages(item?.stage),kills=document.createElement('input')
-  title.textContent=name;info.textContent=family+' · '+(levels[d]||'unrated')
+  title.textContent=name;info.textContent=family+' · '+(levels[d]||'unrated')+(!id&&family!=='Other spawns'?' · Order unverified':'')
   kills.type='number';kills.min=0;kills.placeholder=target?'Kills / '+target:'Kills';kills.value=item?.kills??''
   kills.setAttribute('aria-label',name+' kills');stage.setAttribute('aria-label',name+' stage')
   if(target)kills.title='Unlocks at '+[first,second,target].join(' / ')+' kills'
@@ -311,7 +325,7 @@ function bookPageOrder(names,all=false){
   const name=bookGuess(raw,all)
   const row=bookIndex.get(name.toLowerCase())
   if(!row?.[6]||bookClean(name)!==bookClean(raw))return
-  const group=bookRows.filter(r=>r[1]===row[1]&&r[6]).sort((a,b)=>a[6]-b[6])
+  const group=bookSequence.get(row[1]).filter(r=>r[6])
   const offset=group.indexOf(row)-i
   if(offset<0)return
   const key=row[1]+'-'+offset
@@ -442,7 +456,7 @@ async function bookVisualOrder(colors,all=false){
  }
  const ranks=[]
  for(const rows of groups.values()){
-  rows.sort((a,b)=>a[6]-b[6])
+  rows.sort((a,b)=>bookPositions.get(a)-bookPositions.get(b))
   for(let offset=0;offset<rows.length;offset+=15){
    const page=rows.slice(offset,offset+15)
    let score=0,hits=0
@@ -535,11 +549,12 @@ function processSweep(scan,names,order,page){
   const guess=bookGuess(raw,true),expected=page[i]?.[0]
   const name=expected||guess
   const exact=guess&&word===bookClean(guess)&&!raw.includes('..')&&names.filter(t=>bookClean(t)===word).length===1
-  const aligned=order.length&&expected&&(!guess||expected===guess||bookClean(expected).startsWith(bookClean(guess)))
+  const completeOrder=expected&&bookSequence.get(page[i][1]).every(r=>r[6])
+  const aligned=completeOrder&&order.length&&expected&&(!guess||expected===guess||bookClean(expected).startsWith(bookClean(guess)))
   const confirmed=expected&&colors[i]&&bookPalette.get(expected)
   const overlap=confirmed?colors[i].reduce((s,v,j)=>s+Math.min(v,confirmed[j]),0):0
   const reliable=(exact&&(!expected||expected===guess))||(aligned&&guess===expected&&word.length>=5)||
-   (aligned&&word.length>=5&&bookClean(expected).startsWith(word))||(!order.length&&expected&&overlap>.72&&!guess)
+   (aligned&&word.length>=5&&bookClean(expected).startsWith(word))||(!order.length&&completeOrder&&expected&&overlap>.72&&!guess)
   const prior=data[name]
   if(name&&stage>=0&&reliable&&(!prior||stage===prior.stage||(stage>prior.stage&&prior.kills==null))){
    if(!prior||stage>prior.stage){data[name]={stage};saved.push(name)}
