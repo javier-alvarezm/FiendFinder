@@ -15,3 +15,5 @@ dist/
 [Ll]ogs/
 [Dd]iagnostics/
 FiendFinder-diagnostics*
+
+Bestiary-progress*.json

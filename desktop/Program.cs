@@ -35,16 +35,22 @@ class Program {
      await Task.Yield();
      if(form.IsDisposed)return;
      try{
-      if(message=="obs-release"){
+      if(message.StartsWith("book-read:")){
+       try{
+        if(message.Length>3000000)throw new InvalidDataException();
+        var rows=await GridReader.Read(Convert.FromBase64String(message[10..]));
+        core.PostWebMessageAsString("book-result:"+System.Text.Json.JsonSerializer.Serialize(rows));
+       }catch{core.PostWebMessageAsString("book-error");}
+      }else if(message=="obs-release"){
        await CameraPermission(CoreWebView2PermissionState.Default);
-      }else if(message=="obs-request"){
+      }else if(message=="obs-request"||message=="book-request"){
        if(MessageBox.Show(form,"Allow camera access to find OBS Virtual Camera? Only the OBS video feed will be requested. No microphone.","Connect OBS",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes){
-        core.PostWebMessageAsString("obs-denied");return;
+        core.PostWebMessageAsString(message=="book-request"?"book-denied":"obs-denied");return;
        }
        await CameraPermission(CoreWebView2PermissionState.Allow);
-       core.PostWebMessageAsString("obs-ready");
+       core.PostWebMessageAsString(message=="book-request"?"book-ready":"obs-ready");
       }
-     }catch{if(!form.IsDisposed)core.PostWebMessageAsString("obs-denied");}
+     }catch{if(!form.IsDisposed)core.PostWebMessageAsString(message=="book-request"?"book-denied":"obs-denied");}
     };
     core.Settings.IsStatusBarEnabled=false;
     core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);

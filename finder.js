@@ -9,7 +9,7 @@ function parse(raw){
  if(!m)return null
  const diff=s.match(/difficulty level\s*["'“”]?([a-z]+)/)?.[1]||'unknown'
  if(diff!=='unknown'&&!levels.includes(diff))return null
- return {d:m[1]?-1:dirs.indexOf(m[4].replace(' ','')),range:m[1]?'near':m[3]||'close',floor:m[1]?.split(' ')[0]||m[2]||(m[3]?'any':'same'),diff}
+ return {explicit:/difficulty level/.test(s),d:m[1]?-1:dirs.indexOf(m[4].replace(' ','')),range:m[1]?'near':m[3]||'close',floor:m[1]?.split(' ')[0]||m[2]||(m[3]?'any':'same'),diff}
 }
 function ranges(r){
  const n=+$('#limit').value
@@ -105,11 +105,13 @@ function calculate(){
  const known=new Set(clues.map(r=>r.diff).filter(s=>s!=='unknown'))
  if(known.size>1||!valid.some(Boolean))return say('Conflicting difficulty or floor clues. Check if the nearest fiend changed.')
  for(const [name,d,positions] of species){
- if(d>=0&&known.size&&!known.has(levels[d]))continue
+ const difficulty=bookDifficulty(name,d)
+ if(difficulty>=0&&known.size&&!known.has(levels[difficulty]))continue
+ if(!bookAccept(name,known.size,clues.some(r=>r.explicit&&r.diff==='unknown')))continue
  const spots=positions.filter(([x,y,f])=>valid[f]&&clues.every(r=>accepts(r,x,y)))
- if(spots.length)matches.push({name,d,spots})
+ if(spots.length)matches.push({name,d:difficulty,spots})
  }
- say(!bounds?'No overlap. Check your positions or remove a clue.':!matches.length?'No recorded spawns in the overlap. Check the clues or search the gold area manually.':'Gold = shared search zone · '+matches.length+' possible species across all floors.')
+ say(!bounds?'No overlap. Check your positions or remove a clue.':!matches.length?'No candidates. Check the Bestiary filter, clues or gold area.':'Gold = shared search zone · '+matches.length+' possible species across all floors.')
 }
 const screen=(x,y)=>[(x-cx)*scale+c.width/2,(y-cy)*scale+c.height/2]
 // Surface entrances from TibiaWiki (Ankrahmun Pharaoh Tombs).
@@ -416,7 +418,7 @@ function render(){showSuggestion();
  $('#info').textContent=focus?focus.name+' · '+focus.p.join(' / ')+' · '+(focus.index+1)+' of '+focus.size:items.reduce((a,m)=>a+m.spots.length,0).toLocaleString()+' spawn points · Drag to pan · Scroll to zoom'
  for(const {name,d,spots} of items){
  const btn=document.createElement('button'),detail=document.createElement('small'),t=document.createElement('div'),n=document.createElement('b')
- t.textContent=name;detail.textContent=(levels[d]||'?')+' · Z '+[...new Set(spots.map(p=>p[2]))].sort((a,b)=>a-b).join(', ')
+ t.textContent=name;detail.textContent=bookBadge(name)+(levels[d]||'?')+' · Z '+[...new Set(spots.map(p=>p[2]))].sort((a,b)=>a-b).join(', ')
  t.append(document.createElement('br'),detail);n.textContent=spots.length;btn.append(portrait(name),t,n)
  if(focus?.name===name)btn.className='selected'
  btn.onclick=()=>{const index=focus?.name===name?(focus.index+1)%spots.length:0,p=spots[index];focus={name,p,index,size:spots.length};cx=p[0];cy=p[1];scale=6;floor(p[2]);render()}
@@ -560,7 +562,7 @@ window.onresize=resize;resize();floor(7);fit()
 
 
 function page(id){
- for(const name of ['finderPage','dashboard','imb','routes','log']) $('#'+name).hidden=name!==id
+ for(const name of ['book','finderPage','dashboard','imb','routes','log']) $('#'+name).hidden=name!==id
  $('#film').pause()
  if(id==='finderPage'){resize();setWidth(desired)}
  window.scrollTo(0,0)

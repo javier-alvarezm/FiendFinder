@@ -231,6 +231,7 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div id="split" role="separator" tabindex="0" aria-label="Resize results panel" aria-orientation="vertical" aria-valuemin="255" title="Drag to resize · Double-click to reset"></div><aside><div class="row"><b id="total">Readings · 0</b><select id="limit" aria-label="Very far threshold"><option value="251">Very far ≥ 251</option><option value="275">Very far ≥ 275</option></select></div>
 <div id="history"></div><div id="status" role="status">1. Click your casting position on the map.<br>2. Paste the message and press +.<br>3. Repeat from another position.</div><div id="nextCard" hidden><div class="row"><b id="nextName"></b><div style="display:flex;gap:4px"><button id="showNext">Show</button><button id="alternative" title="Next alternative" aria-label="Next alternative">↻</button></div></div><small id="nextDesc"></small></div><hr>
 <div class="row"><b id="count">Candidates</b><label><input id="only" type="checkbox"> This floor</label></div>
+<div class="row"><button id="mapBook">Bestiary</button><select id="bookMode" aria-label="Bestiary filtering"><option value="off">Filter off</option><option value="partial">Allow unrecorded</option><option value="strict">Strict matching</option></select></div>
 <input id="filter" placeholder="Filter monster names…" aria-label="Filter monster names">
 <small id="info">Drag to pan · Scroll to zoom</small><div id="actions"><button hidden id="hunt">Go to hunt</button><button hidden id="kill"></button></div><div hidden id="bearing">
 <div class="routeRow"><select aria-label="Travel preference" id="travelMode"><option>Auto</option><option>Walk</option><option>Boat</option><option>Carpet</option></select><select aria-label="Optional tomb teleport" id="tomb"></select></div>
@@ -259,10 +260,43 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <small id="exchange"></small><div id="shopping"></div>
 </section>
 </div></section>
+<style>
+#book{margin:auto;padding:20px;width:min(1140px,100%)}
+#book .bar{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:12px 0}
+#book .bar>*{width:auto;max-width:100%}
+#book details{background:#131f2b;padding:12px;border:1px solid #314459;border-radius:10px}
+#book summary{cursor:pointer;color:#ffd479}
+#book video{display:block;width:min(100%,640px);margin:auto}
+#bookPreview{width:100%;display:block;position:static;touch-action:none;cursor:crosshair;height:auto}
+#bookGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+#bookGrid article{background:#162432;border:1px solid #324658;border-radius:10px;padding:10px;display:grid;gap:6px;align-content:start}
+#bookGrid article.complete{border-color:#48bfa6;background:#133231}
+#bookGrid img{height:46px;width:46px;object-fit:contain;image-rendering:pixelated}
+#bookGrid input,#bookGrid select{width:100%;min-width:0}
+#bookGrid b{overflow-wrap:anywhere}
+#bookStatus,#bookTotal{color:#83e7d2}
+#bookReview input{max-width:210px}
+</style>
+<section id="book" hidden>
+<div class="row"><h2>Bestiary</h2><button id="bookBack">← Back</button></div>
+<div class="bar"><b id="bookTotal"></b><button id="bookExport">Export progress</button><label>Import progress <input type="file" id="bookImport" accept=".json"></label></div>
+<p>Saved on this device. Enter a kill count or choose a stage. Changing stage clears the exact count. Targets are estimates from the bundled Canary data.</p>
+<details><summary>Scan a Bestiary page · OBS Virtual Camera or screenshot</summary>
+<p>Open a creature page in the Cyclopedia. Drag around the whole 5 × 3 grid, including empty slots. The default fits a centered game at native UI scale. Scan each page and review names before saving. Windows OCR runs locally in the Live app.</p>
+<div class="bar"><button id="bookCam">Connect OBS</button><input id="bookShot" type="file" accept="image/png,image/jpeg"><button id="bookDefault">Reset grid</button><button id="bookScan">Scan page</button></div>
+<video muted playsinline hidden id="bookVideo" style="display:none"></video><canvas id="bookPreview" hidden></canvas>
+<div id="bookReview"></div>
+</details>
+<p id="bookStatus" role="status"></p>
+<div class="bar"><input type="search" id="bookFind" placeholder="Find a creature…" aria-label="Find a creature"><select id="bookClass" aria-label="Class"><option value="">All classes</option></select><select id="bookState" aria-label="Progress"><option value="">All stages</option><option value="done">Complete</option><option value="started">In progress</option><option value="blank">Unrecorded</option></select><span id="bookResults"></span></div>
+<div class="bar"><label>Fiend Finder <select id="bookPolicy"></select></label><small>Named difficulties match completed entries. Unknown excludes completed entries. Allow unrecorded keeps unsaved possibilities for both. Missing difficulty never filters.</small></div>
+<datalist id="bookNames"></datalist><div id="bookGrid"></div>
+</section>
 <section hidden id="dashboard" aria-labelledby="dashboardTitle">
 <div class="row"><div><small class="eyebrow">TIBIA TOOLKIT &nbsp; / &nbsp; 1.2.0 DEV</small><h2 id="dashboardTitle">Tibia Toolkit</h2></div><button id="backMap">Open map →</button></div>
 <div class="tools">
 <button id="resume"><small class="eyebrow">CURRENT HUNT</small><b>Fiend Finder ↗</b><span id="sessionStats"></span></button>
+<button id="openBook"><small class="eyebrow">CREATURES</small><b>Bestiary ↗</b><span id="bookCount">Manual progress · OBS scan</span></button>
 <button id="viewLog"><small class="eyebrow">LOCAL HISTORY</small><b>Successful finds ↗</b><span id="killStats"></span></button>
 </div>
 <div class="row"><h3>Recent finds</h3><small>Choose a find to revisit its location</small></div>
@@ -349,5 +383,5 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <p>Drag the divider to resize the map. Double-click it to reset.</p><p>Pick the floor where you cast, then click an exact tile. Town names select the center. The sail selects a dock and the sparkles select a magic carpet. Arrival tiles and floors are estimates from Canary NPC travel data. Readings show the nearest listed city only within 100 tiles of its center, measured in a straight line on the map. The gold area satisfies every direction and distance, assuming the same target. Changing towns can change the nearest fiend. Remove an inconsistent clue with ×. Select a monster and mark Found &amp; killed once per hunt. Reset starts another hunt and keeps your local history.</p>
 <p>The purple diamond previews a suggested cast. Show centers the map and ↻ cycles alternatives. Nearby offsets start at your last reading. The estimate weights all matching spawn records equally, including other floors, and favors shorter distances. It ignores display filters, terrain, routes and changing targets. Select your actual position manually.</p><p>Square distance · 0–4 nearby, 5–100 directional, 101 to the selected boundary minus one far, the rest very far. Higher floors have smaller Z. Near readings use your casting floor unless stated otherwise. The overlay shows horizontal constraints. Spawn matches also check floors and difficulty. Unknown leaves all difficulties open. A ? means missing classification, retained as a possibility.</p>
 <p>Map © Mathias Bynens, <a href="https://github.com/tibiamaps/tibia-map-data">TibiaMaps.io</a> (MIT). Estimated spawn coordinates and bestiary stars derived from <a href="https://github.com/opentibiabr/canary/tree/337610965a5b3466dd99f3bb1507b9ad04731607">Canary</a> (GPL v2). Includes unverified creatures, possibly bosses and ineligible monsters. Locations can differ from official Tibia or be missing. No live data. <a href="https://tibiadozero.com/en/ferramentas/mapa-fiendish">Distance reference</a>.</p><p>Monster artwork © CipSoft GmbH. Sources: TibiaWiki (joseluis2g, aditovita), Tibia.com, OTS.me and LordeTyrael/TibiaGlobalSprites. A question mark marks an unavailable sprite.</p></details></footer>
-<script src="icons.js"></script><script src="spawns.js"></script><script src="finder.js"></script><script src="recipes.js"></script><script src="calculator.js"></script><script src="routes.js"></script></html>
+<script src="icons.js"></script><script src="spawns.js"></script><script src="finder.js"></script><script src="catalog.js"></script><script src="book.js"></script><script src="recipes.js"></script><script src="calculator.js"></script><script src="routes.js"></script></html>
 
