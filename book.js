@@ -246,7 +246,9 @@ bookHost?.addEventListener('message',async e=>{
  if(typeof e.data==='string'&&e.data.startsWith('book-result:')&&bookStagesRead){
   const scan=bookStagesRead,names=JSON.parse(e.data.slice(12))
   const order=bookPageOrder(names,!!scan.run)
-  const page=order.length?order:await bookVisualOrder(scan.colors,!!scan.run)
+  const visual=scan.run||!order.length?await bookVisualOrder(scan.colors,!!scan.run):[]
+  const page=order.length?order:visual
+  scan.visual=visual
   if(bookStagesRead!==scan)return
   bookStagesRead=null
   if(scan.run)processSweep(scan,names,order,page)
@@ -566,7 +568,22 @@ function processSweep(scan,names,order,page){
  const run=scan.run
  if(!run||run!==sweep)return
  const {stages,colors}=scan
- const key=JSON.stringify([names.map(bookClean),stages,page[0]?.[0]])
+ // A whole page can survive compression even when individual titles disappear.
+ // Only infer positions in fully indexed classes with a matching page boundary.
+ const visual=scan.visual||[]
+ const group=page.length&&bookSequence.get(page[0][1])
+ const indexed=group&&group.every(r=>r[6])&&group.indexOf(page[0])%15===0
+ const samePage=indexed&&visual.length===page.length&&visual.every((row,i)=>row===page[i])
+ const similarity=page.map(([name],i)=>{
+  const ref=bookPalette.get(name)
+  return ref&&colors[i]?colors[i].reduce((s,v,j)=>s+Math.min(v,ref[j]),0):0
+ })
+ const guesses=names.map(raw=>bookGuess(raw,true))
+ const conflict=guesses.some((guess,i)=>guess&&bookClean(guess)===bookClean(names[i])&&
+  !bookClean(page[i]?.[0]||'').startsWith(bookClean(guess)))
+ const strong=samePage&&!conflict&&similarity.filter(n=>n>.5).length>=Math.max(6,Math.ceil(page.length*.65))&&
+  stages.slice(page.length).every(stage=>stage<0)
+ const key=JSON.stringify([strong?null:names.map(bookClean),stages,page[0]?.[0]])
  if(run.previous!==key){
   run.previous=key
   sweepSummary(run,'Hold this page briefly')
@@ -578,14 +595,15 @@ function processSweep(scan,names,order,page){
  names.forEach((raw,i)=>{
   const stage=stages[i],word=bookClean(raw)
   if(word==='unknown'||(!word&&stage<0))return
-  const guess=bookGuess(raw,true),expected=page[i]?.[0]
+  const guess=guesses[i],expected=page[i]?.[0]
   const name=expected||guess
   const exact=guess&&word===bookClean(guess)&&!raw.includes('..')&&names.filter(t=>bookClean(t)===word).length===1
   const completeOrder=expected&&bookSequence.get(page[i][1]).every(r=>r[6])
   const aligned=completeOrder&&order.length&&expected&&(!guess||expected===guess||bookClean(expected).startsWith(bookClean(guess)))
-  const confirmed=expected&&colors[i]&&bookPalette.get(expected)
-  const overlap=confirmed?colors[i].reduce((s,v,j)=>s+Math.min(v,confirmed[j]),0):0
-  const reliable=(exact&&(!expected||expected===guess))||(aligned&&guess===expected&&word.length>=5)||
+  const overlap=similarity[i]||0
+  const supported=strong&&expected&&(!guess||guess===expected||bookClean(expected).startsWith(bookClean(guess)))&&
+   (overlap>.4||(!word&&!colors[i]&&similarity[i-1]>.5&&similarity[i+1]>.5))
+  const reliable=supported||(exact&&(!expected||expected===guess))||(aligned&&guess===expected&&word.length>=5)||
    (aligned&&word.length>=5&&bookClean(expected).startsWith(word))||(!order.length&&completeOrder&&expected&&overlap>.72&&!guess)
   const prior=data[name]
   if(name&&stage>=0&&reliable&&(!prior||stage===prior.stage||(stage>prior.stage&&prior.kills==null))){
