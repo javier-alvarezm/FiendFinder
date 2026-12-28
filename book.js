@@ -115,7 +115,8 @@ $('#bookImport').onchange=async e=>{
 const bookHost=window.chrome?.webview,bookVideo=$('#bookVideo'),preview=$('#bookPreview')
 let bookSource,bookRect,bookDrag,bookTimer,bookPending=false,bookStagesRead,bookSession=0
 function stopBook(){
- bookSession++;clearInterval(bookTimer)
+ bookSession++;clearInterval(bookTimer);clearInterval(bookDetectTimer)
+ bookManual=false;bookKind='';bookDrag=null;$('#bookHint').textContent='';$('#bookScan').disabled=false
  if(bookSource===bookVideo||bookPending)bookHost?.postMessage('obs-release')
  bookPending=false
  bookVideo.srcObject?.getTracks().forEach(t=>t.stop())
@@ -128,6 +129,7 @@ function bookFrame(){
  if(!bookSource)return
  const g=preview.getContext('2d')
  g.drawImage(bookSource,0,0,preview.width,preview.height)
+ if(bookKind==='menu'||bookKind==='detail'||bookKind==='missing')return
  const [x,y,w,h]=bookRect
  g.strokeStyle='#6fffe2';g.lineWidth=2
  for(let i=0;i<15;i++)g.strokeRect(x+i%5*w/5,y+Math.floor(i/5)*h/3,w/5,h/3)
@@ -141,17 +143,18 @@ function showBook(source){
  bookSource=source;preview.width=source.videoWidth||source.width;preview.height=source.videoHeight||source.height
  preview.hidden=false;resetBookRect()
  try{const saved=JSON.parse(localStorage.getItem('book.crop.'+preview.width+'x'+preview.height));if(saved)bookRect=saved}catch{}
- bookFrame();bookStatus('Check that all five columns and three rows line up, then scan.')
+ bookStatus('');checkBookHeader()
+ if(source===bookVideo)bookDetectTimer=setInterval(checkBookHeader,1500)
  if(source===bookVideo)bookTimer=setInterval(bookFrame,250)
 }
-$('#bookDefault').onclick=()=>{resetBookRect();rememberBookRect()}
+$('#bookDefault').onclick=()=>{if(!bookSource)return;manualBook();resetBookRect();rememberBookRect()}
 function rememberBookRect(){try{localStorage.setItem('book.crop.'+preview.width+'x'+preview.height,JSON.stringify(bookRect))}catch{}}
 const bookPoint=e=>[e.offsetX*preview.width/preview.clientWidth,e.offsetY*preview.height/preview.clientHeight]
 preview.onpointerdown=e=>{preview.setPointerCapture(e.pointerId);bookDrag=bookPoint(e)}
 preview.onpointermove=e=>{
  if(!bookDrag)return
  const [a,b]=bookDrag,[x,y]=bookPoint(e)
- if(Math.abs(a-x)>100&&Math.abs(b-y)>60){bookRect=[Math.min(a,x),Math.min(b,y),Math.abs(a-x),Math.abs(b-y)];bookFrame()}
+ if(Math.abs(a-x)>100&&Math.abs(b-y)>60){manualBook();bookRect=[Math.min(a,x),Math.min(b,y),Math.abs(a-x),Math.abs(b-y)];bookFrame()}
 }
 preview.onpointerup=preview.onpointercancel=()=>{bookDrag=null;rememberBookRect()}
 $('#bookShot').onchange=async e=>{
@@ -181,12 +184,16 @@ $('#bookCam').onclick=()=>{
  if(!bookHost)return bookStatus('Use the Live EXE for Windows OCR.')
  stopBook();bookPending=true;$('#bookCam').textContent='Cancel';bookStatus('Waiting for OBS approval…');bookHost.postMessage('book-request')
 }
-bookHost?.addEventListener('message',e=>{
+bookHost?.addEventListener('message',async e=>{
  if(e.data==='book-ready'){if(bookPending)openBookCamera();else bookHost.postMessage('obs-release')}
  if(e.data==='book-denied'){stopBook();bookStatus('Camera permission unavailable.')}
  if(e.data==='book-error'){bookStagesRead=null;bookStatus('Windows OCR unavailable. Check installed OCR languages.')}
  if(typeof e.data==='string'&&e.data.startsWith('book-result:')&&bookStagesRead){
-  bookReview(JSON.parse(e.data.slice(12)),bookStagesRead);bookStagesRead=null
+  const scan=bookStagesRead,names=JSON.parse(e.data.slice(12))
+  const order=bookPageOrder(names)
+  const page=order.length?order:await bookVisualOrder(scan.colors)
+  if(bookStagesRead!==scan)return
+  bookReview(names,scan.stages,page);bookStagesRead=null
  }
 })
 function bookReadGrid(){
@@ -195,11 +202,12 @@ function bookReadGrid(){
  const ctx=frame.getContext('2d',{willReadFrequently:true})
  ctx.drawImage(bookSource,left,top,w,h,0,0,660,375)
  const strip=document.createElement('canvas');strip.width=640;strip.height=1440
- const g=strip.getContext('2d'),stages=[]
+ const g=strip.getContext('2d'),stages=[],colors=[]
  g.fillStyle='white';g.fillRect(0,0,640,1440)
  for(let i=0;i<15;i++){
   const x=i%5*132,y=Math.floor(i/5)*125
   g.drawImage(frame,x+3,y+2,120,14,16,i*96+20,480,56)
+  colors.push(bookColors(ctx.getImageData(x+35,y+43,56,34).data))
   const p=ctx.getImageData(x+43,y+89,40,16).data
   let green=0
   const digit=[]
@@ -214,19 +222,30 @@ function bookReadGrid(){
    const width=Math.max(...mid)-Math.min(...mid)
    if(mid.length)stage=width<=2?1:mid.length>=14?0:2
   }
+  if(w<530&&stage!==3){
+   let mass=0,span=0
+   for(let col=2;col<14;col++){
+    let brightness=0
+    for(let r=0;r<16;r++)brightness+=Math.max(0,p[(40*r+col)*4]-95)
+    mass+=brightness
+    if(brightness>70)span++
+   }
+   if(mass>650)stage=span<=4?1:mass>1750?0:2
+  }
   stages.push(stage)
  }
  const pixels=g.getImageData(0,0,640,1440)
  for(let i=0;i<pixels.data.length;i+=4)pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=pixels.data[i]>110&&pixels.data[i]<240?0:255
  g.putImageData(pixels,0,0)
- return {stages,png:strip.toDataURL().split(',')[1]}
+ return {stages,colors,png:strip.toDataURL().split(',')[1]}
 }
 $('#bookScan').onclick=()=>{
  if(!bookHost)return bookStatus('Use the Live EXE for Windows OCR.')
  if(!bookSource)return bookStatus('Connect OBS or select a screenshot first.')
  if(bookStagesRead)return
- const {stages,png}=bookReadGrid()
- bookStagesRead=stages;bookStatus('Reading names locally…')
+ if(!bookManual){checkBookHeader();if(bookKind!=='grid')return}
+ const {stages,colors,png}=bookReadGrid()
+ bookStagesRead={stages,colors};bookStatus('Reading names locally…')
  $('#bookReview').replaceChildren()
  bookHost.postMessage('book-read:'+png)
 }
@@ -244,8 +263,8 @@ function bookGuess(raw){
  })
  return possible.length===1?possible[0]:''
 }
-function bookReview(names,stages){
- const box=$('#bookReview'),items=[],order=bookPageOrder(names)
+function bookReview(names,stages,order=bookPageOrder(names)){
+ const box=$('#bookReview'),items=[]
  box.replaceChildren()
  names.forEach((raw,i)=>{
   if(!raw.trim()&&stages[i]<0)return
@@ -290,4 +309,142 @@ function bookPageOrder(names){
  })
  const [a,b]=[...votes.values()].sort((x,y)=>y.count-x.count)
  return a&&a.count>=3&&a.count>(b?.count||0)?a.rows:[]
+}
+
+// Locate the purple Cyclopedia tab, then verify the Bestiary heading,
+// green creature icon and adjacent tabs at the same UI scale.
+function locateBook(source){
+ const frame=document.createElement('canvas')
+ const w=frame.width=source.videoWidth||source.width,h=frame.height=source.videoHeight||source.height
+ const ctx=frame.getContext('2d')
+ ctx.drawImage(source,0,0)
+ const p=ctx.getImageData(0,0,w,h).data,mask=new Uint8Array(w*h)
+ for(let i=0;i<mask.length;i++){
+  const j=i*4,r=p[j],g=p[j+1],b=p[j+2]
+  if(b-r>40&&b-g>60&&r-g>10)mask[i]=1
+ }
+ const todo=[]
+ let best=null
+ for(let i=0;i<mask.length;i++){
+  if(!mask[i])continue
+  let x=0,y=0,count=0
+  todo.push(i);mask[i]=0
+  while(todo.length){
+   const a=todo.pop()
+   count++;x+=a%w;y+=Math.floor(a/w)
+   for(const b of [a-w,a+w,a-1,a+1])if(mask[b]){mask[b]=0;todo.push(b)}
+  }
+  if(count<30||count>4000)continue
+  x=x/count+.5;y=y/count+.5
+  const estimate=Math.sqrt(count/450)
+  for(let step=Math.max(35,Math.floor(estimate*80));step<=Math.min(300,estimate*150);step++){
+   const k=step/100
+   if(x-244*k< -3||x+416*k>w+3||y+401*k>h+3)continue
+   function fraction(dx,dy,width,height,test){
+    let hits=0,n=0
+    for(let j=Math.floor(y+dy*k);j<y+(dy+height)*k;j++)
+     for(let a=Math.floor(x+dx*k);a<x+(dx+width)*k;a++){
+      const t=(j*w+a)*4
+      if(test(p[t],p[t+1],p[t+2]))hits++
+      n++
+     }
+    return hits/n
+   }
+   const green=(r,g,b)=>g>r+16&&g>b+12
+   const icon=fraction(-195,-7,18,18,green)
+   if(icon<.06)continue
+   const gold=fraction(22,-12,25,24,(r,g,b)=>r>145&&r>b+30&&g>95)
+   const leaf=fraction(126,-9,16,19,green)
+   if(gold<.18||leaf<.06)continue
+   const white=(r,g,b)=>r>99&&Math.abs(r-b)<15
+   const title=fraction(-135,-3,53,10,white)
+   const margin=fraction(-157,-3,20,10,white)+fraction(-79,-3,20,10,white)
+   if(title<.17||margin>.16)continue
+   const score=icon+gold+leaf+title-margin
+   if(!best||score>best.score)best={score,x,y,k,fraction}
+  }
+ }
+ if(!best)return null
+ const {x,y,fraction}=best
+ const k=[.5,2/3,.75,1,1.25,1.5,2].find(s=>Math.abs(s-best.k)<.015)||best.k
+ const parchment=(r,g,b)=>r>130&&r>b+14&&r>g&&g>b
+ let cards=0
+ for(let i=0;i<15;i++)if(fraction(-212+i%5*132,50+Math.floor(i/5)*125,60,60,parchment)>.32)cards++
+ const kind=cards>=4?'menu':fraction(-104,61,153,15,(r,g,b)=>r>90&&r>b+40&&g>b+10)>.2?'detail':'grid'
+ return {kind,rect:[Math.round(x-244*k),Math.round(y+26*k),660*k,375*k]}
+}
+
+let bookKind='',bookManual=false,bookDetectTimer
+function checkBookHeader(){
+ if(!bookSource||bookDrag||bookManual)return
+ const found=locateBook(bookSource)
+ bookKind=found?.kind||'missing'
+ if(found)bookRect=found.rect
+ $('#bookHint').textContent=({
+  menu:'Bestiary menu detected. Open a category in Tibia to show the creatures.',
+  detail:'Creature details detected. Go back to the creature grid before scanning.',
+  grid:'Bestiary grid detected. Check alignment and scan this page.',
+  missing:'Looking for the Bestiary header. Show the full menu bar or drag around the 5 × 3 creature grid.'
+ })[bookKind]
+ $('#bookScan').disabled=bookKind!=='grid'
+ bookFrame()
+}
+$('#bookDetect').onclick=()=>{
+ if(!bookSource)return bookStatus('Connect OBS or select an image first.')
+ bookManual=false;checkBookHeader()
+}
+function manualBook(){
+ bookManual=true;bookKind='manual'
+ $('#bookHint').textContent='Manual grid · Drag to adjust or use Detect Bestiary to resume automatic alignment.'
+ $('#bookScan').disabled=false
+}
+
+// Compare hue distributions across a whole category page, never one sprite in isolation.
+function bookColors(p){
+ const bins=Array(12).fill(0)
+ let total=0
+ for(let i=0;i<p.length;i+=4){
+  const r=p[i],g=p[i+1],b=p[i+2],max=Math.max(r,g,b),delta=max-Math.min(r,g,b)
+  if(p[i+3]<128||delta<26)continue
+  const hue=max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta
+  bins[(Math.round(hue*2)+12)%12]+=delta;total+=delta
+ }
+ return total>180?bins.map(v=>v/total):null
+}
+const bookPalette=new Map()
+async function bookVisualOrder(colors){
+ const groups=new Map(),canvas=document.createElement('canvas')
+ canvas.width=canvas.height=48
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ for(const row of bookRows){
+  if(!row[6]||($('#bookClass').value&&row[1]!==$('#bookClass').value))continue
+  if(!groups.has(row[1]))groups.set(row[1],[])
+  groups.get(row[1]).push(row)
+  const name=row[0]
+  if(!portraits[name]||bookPalette.has(name))continue
+  try{
+   const sprite=new Image();sprite.src=portraits[name];await sprite.decode()
+   ctx.clearRect(0,0,48,48);ctx.drawImage(sprite,0,0,48,48)
+   bookPalette.set(name,bookColors(ctx.getImageData(0,0,48,48).data))
+  }catch{bookPalette.set(name,null)}
+ }
+ const ranks=[]
+ for(const rows of groups.values()){
+  rows.sort((a,b)=>a[6]-b[6])
+  for(let offset=0;offset<rows.length;offset+=15){
+   const page=rows.slice(offset,offset+15)
+   let score=0,hits=0
+   colors.forEach((color,i)=>{
+    if(!color)return
+    const ref=bookPalette.get(page[i]?.[0])
+    if(!ref){score-=.25;return}
+    const overlap=color.reduce((t,v,j)=>t+Math.min(v,ref[j]),0)
+    if(overlap>.5)hits++
+    score+=overlap
+   })
+   ranks.push({score,hits,page})
+  }
+ }
+ const [a,b]=ranks.sort((a,b)=>b.score-a.score)
+ return a?.hits>=4&&a.score>(b?.score||0)+1.4?a.page:[]
 }

@@ -282,9 +282,9 @@ aside:has(#bearing:not([hidden])) #list{display:none}
 <div class="bar"><b id="bookTotal"></b><button id="bookExport">Export progress</button><label>Import progress <input type="file" id="bookImport" accept=".json"></label></div>
 <p>Saved on this device. Enter a kill count or choose a stage. Changing stage clears the exact count. Targets are estimates from the bundled Canary data.</p>
 <details><summary>Scan a Bestiary page · OBS Virtual Camera or screenshot</summary>
-<p>Open a creature page in the Cyclopedia. Drag around the whole 5 × 3 grid, including empty slots. The default fits a centered game at native UI scale. Scan each page and review names before saving. Windows OCR runs locally in the Live app.</p>
-<div class="bar"><button id="bookCam">Connect OBS</button><input id="bookShot" type="file" accept="image/png,image/jpeg"><button id="bookDefault">Reset grid</button><button id="bookScan">Scan page</button></div>
-<video muted playsinline hidden id="bookVideo" style="display:none"></video><canvas id="bookPreview" hidden></canvas>
+<p>Open a creature page in the Cyclopedia. Keep the Bestiary heading and menu icons visible for automatic alignment. To adjust manually, drag around all 5 × 3 slots including empty ones. Scan each page and review names before saving. Windows OCR runs locally in the Live app.</p>
+<div class="bar"><button id="bookCam">Connect OBS</button><input id="bookShot" type="file" accept="image/png,image/jpeg"><button id="bookDetect">Detect Bestiary</button><button id="bookDefault">Center manually</button><button id="bookScan">Scan page</button></div>
+<p id="bookHint" style="color:#83e7d2"></p><video muted playsinline hidden id="bookVideo" style="display:none"></video><canvas id="bookPreview" hidden></canvas>
 <div id="bookReview"></div>
 </details>
 <p id="bookStatus" role="status"></p>
